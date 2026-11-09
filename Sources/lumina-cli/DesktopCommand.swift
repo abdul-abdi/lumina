@@ -291,6 +291,10 @@ struct DesktopBoot: AsyncParsableCommand {
             _ = try await DesktopRunner.runMacOS(bundle, timeout: timeoutSec, window: !headless)
             return
         }
+        if bundle.manifest.osFamily == .windows {
+            _ = try await DesktopRunner.runWindows(bundle, timeout: timeoutSec, headless: headless)
+            return
+        }
         do {
             _ = try await DesktopRunner.boot(
                 bundle, cdrom: bundle.pendingISO, graphics: !headless, rosetta: rosetta,
@@ -416,6 +420,55 @@ enum DesktopRunner {
         return stop
     }
 
+    static func runWindows(_ bundle: VMBundle, timeout: Int, headless: Bool) async throws -> Stop {
+        var bundle = bundle
+        bundle.ensureMACAddress()
+        var media: [URL] = []
+        if bundle.manifest.lastBootedAt == nil {
+            guard let iso = bundle.pendingISO else {
+                FileHandle.standardError.write(Data("error: no Windows ISO attached; recreate the VM with --iso <Windows 11 ARM64 ISO>\n".utf8))
+                throw ExitCode(1)
+            }
+            if WindowsDrivers.cachedISO == nil {
+                FileHandle.standardError.write(Data("Downloading the virtio drivers Windows needs for networking (~880 MB, cached)…\n".utf8))
+                do {
+                    _ = try await WindowsDrivers.ensure()
+                } catch {
+                    FileHandle.standardError.write(Data("warning: driver download failed (\(error)); Windows will install without network drivers\n".utf8))
+                }
+            }
+            let plan = try prepareFirstBoot(bundle: bundle, attachedISO: iso, captureSerial: false, isFirstBoot: true)
+            for event in plan.events {
+                FileHandle.standardError.write(Data(formatFirstBootEvent(event).utf8))
+            }
+            media = [iso] + plan.seedISOs
+        }
+        let process: Process
+        do {
+            process = try QEMUWindows.launch(bundle: bundle, media: media, headless: headless)
+        } catch {
+            FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+            throw ExitCode(1)
+        }
+        try? bundle.recordBoot()
+        let installing = media.isEmpty
+            ? nil
+            : ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated], reason: "Installing \(bundle.manifest.name)")
+        defer { installing.map(ProcessInfo.processInfo.endActivity) }
+        FileHandle.standardError.write(Data("Booted \(bundle.manifest.name) on QEMU. Press Ctrl-C to stop.\n".utf8))
+
+        let exited = GuestStopSignal()
+        process.terminationHandler = { _ in exited.fire() }
+        if !process.isRunning { exited.fire() }
+        let stop = await waitForStop(exited, timeout: timeout)
+        if process.isRunning {
+            QEMUWindows.send("quit", to: process)
+            for _ in 0..<50 where process.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
+            if process.isRunning { process.terminate() }
+        }
+        return stop
+    }
+
     private static func waitForStop(_ guestStop: GuestStopSignal, timeout: Int) async -> Stop {
         let signalQueue = DispatchQueue(label: "com.lumina.desktop.signals")
         let (signals, signalContinuation) = AsyncStream<Int32>.makeStream()
@@ -467,6 +520,8 @@ private final class GuestStopSignal: NSObject, VZVirtualMachineDelegate, @unchec
     }
 
     func guestDidStop(_ virtualMachine: VZVirtualMachine) { continuation.yield() }
+
+    func fire() { continuation.yield() }
 
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: any Error) {
         continuation.yield()

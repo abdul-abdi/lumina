@@ -8,7 +8,7 @@ public struct VMSnapshot: Identifiable, Hashable, Sendable {
 }
 
 extension VMBundle {
-    static let snapshotFiles = ["disk.img", "efi.vars", "aux.img", "macos.hwmodel", "macos.machineid"]
+    static let snapshotFiles = ["disk.img", "efi.vars", "qemu-efi-vars.fd", "aux.img", "macos.hwmodel", "macos.machineid"]
 
     public var snapshots: [VMSnapshot] {
         let entries = (try? FileManager.default.contentsOfDirectory(

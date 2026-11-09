@@ -106,6 +106,8 @@ public final class LuminaDesktopSession: Identifiable {
     private var macVM: MacOSVM?
     private var installTask: Task<Void, any Error>?
     private var restartAfterInstall = false
+    private var qemu: Process?
+    public var runsInOwnWindow: Bool { qemu != nil }
     private var installActivity: NSObjectProtocol?
 
     /// Forwarder keeping `VZVirtualMachineDelegate` callbacks alive.
@@ -204,6 +206,10 @@ public final class LuminaDesktopSession: Identifiable {
                 Task { @MainActor in self?.installProgress = ("Downloading Windows drivers", fraction) }
             }
             installProgress = nil
+        }
+        if mutableBundle.manifest.osFamily == .windows {
+            bootWindows(mutableBundle, cdrom: cdromURL, isInstallPhase: isInstallPhase, start: start)
+            return
         }
 
         // First-boot orchestration — preseed injection (Debian/Kali) and
@@ -584,6 +590,59 @@ public final class LuminaDesktopSession: Identifiable {
     private func setPaused(_ paused: Bool) async throws {
         if let vm { try await vm.setPaused(paused) }
         if let macVM { try await macVM.setPaused(paused) }
+        if let qemu {
+            QEMUWindows.send(paused ? "stop" : "cont", to: qemu)
+            try await Task.sleep(for: .milliseconds(300))
+        }
+    }
+
+    private func bootWindows(_ bundle: VMBundle, cdrom: URL?, isInstallPhase: Bool, start: ContinuousClock.Instant) {
+        var bundle = bundle
+        do {
+            var media: [URL] = []
+            if isInstallPhase {
+                guard let iso = cdrom else {
+                    throw QEMUWindows.Error(description: "No Windows 11 ARM64 ISO is attached to this VM.")
+                }
+                let plan = try prepareFirstBoot(bundle: bundle, attachedISO: iso, captureSerial: false, isFirstBoot: true)
+                appendFirstBootLog(events: plan.events, to: bundle.logsDirectory)
+                media = [iso] + plan.seedISOs
+            }
+            let process = try QEMUWindows.launch(bundle: bundle, media: media, headless: false)
+            qemu = process
+            process.terminationHandler = { [weak self] _ in
+                Task { @MainActor in self?.qemuExited() }
+            }
+            applyAtomic(SessionSnapshot(
+                status: .running,
+                lastError: nil,
+                bootDuration: ContinuousClock.now - start,
+                serialDigest: serialDigest,
+                bootPhases: BootPhases()
+            ))
+            try? bundle.recordBoot()
+        } catch {
+            endInstallActivity()
+            let reason = "\(error)"
+            applyAtomic(SessionSnapshot(
+                status: .crashed(reason: reason),
+                lastError: reason,
+                bootDuration: bootDuration,
+                serialDigest: serialDigest,
+                bootPhases: BootPhases()
+            ))
+        }
+    }
+
+    private func qemuExited() {
+        guard qemu != nil else { return }
+        qemu = nil
+        handleExternalStop(reason: nil)
+    }
+
+    public func showOwnWindow() {
+        guard let qemu else { return }
+        NSRunningApplication(processIdentifier: qemu.processIdentifier)?.activate()
     }
 
     private func endInstallActivity() {
@@ -620,6 +679,13 @@ public final class LuminaDesktopSession: Identifiable {
         if let macVM {
             await macVM.setDelegate(nil)
             await macVM.shutdown()
+        }
+        if let qemu {
+            self.qemu = nil
+            qemu.terminationHandler = nil
+            QEMUWindows.send("quit", to: qemu)
+            for _ in 0..<30 where qemu.isRunning { try? await Task.sleep(for: .milliseconds(100)) }
+            if qemu.isRunning { qemu.terminate() }
         }
         self.vm = nil
         self.macVM = nil
