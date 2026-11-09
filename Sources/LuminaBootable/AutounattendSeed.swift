@@ -219,8 +219,8 @@ public struct AutounattendSeed: Sendable {
               <FirstLogonCommands>
                 <SynchronousCommand wcm:action="add">
                   <Order>1</Order>
-                  <CommandLine>cmd.exe /c for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\NetKVM\w11\ARM64\netkvm.inf for %i in (NetKVM viorng vioserial Balloon) do pnputil /add-driver %d:\%i\w11\ARM64\*.inf /install</CommandLine>
-                  <Description>Install the virtio network, entropy, serial and balloon drivers</Description>
+                  <CommandLine>cmd.exe /c for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\NetKVM\w11\ARM64\netkvm.inf for %i in (NetKVM viorng vioserial Balloon viogpudo) do pnputil /add-driver %d:\%i\w11\ARM64\*.inf /install</CommandLine>
+                  <Description>Install the virtio network, entropy, serial, balloon and display drivers</Description>
                 </SynchronousCommand>
                 <SynchronousCommand wcm:action="add">
                   <Order>2</Order>

@@ -1,12 +1,13 @@
 import AppKit
+import LuminaBootable
 import SwiftUI
 
 struct QEMUDisplayView: NSViewRepresentable {
-    let socket: URL
+    let sockets: QEMUWindows.DisplaySockets
 
     func makeNSView(context: Context) -> RFBView {
         let view = RFBView()
-        view.connect(socketPath: socket.path)
+        view.connect(screens: [sockets.boot.path, sockets.gpu.path])
         return view
     }
 
@@ -18,11 +19,20 @@ struct QEMUDisplayView: NSViewRepresentable {
 }
 
 final class RFBView: NSView {
-    private var client: RFBClient?
-    private var frameSize = CGSize(width: 800, height: 600)
+    private struct Screen {
+        var client: RFBClient?
+        var image: CGImage?
+        var size = CGSize(width: 800, height: 600)
+        var frames = 0
+    }
+
+    private var screens: [Screen] = []
+    private var active = 0
     private var buttons: UInt8 = 0
     private var modifiers: NSEvent.ModifierFlags = []
     private var tracking: NSTrackingArea?
+    private var client: RFBClient? { screens.indices.contains(active) ? screens[active].client : nil }
+    private var frameSize: CGSize { screens.indices.contains(active) ? screens[active].size : CGSize(width: 800, height: 600) }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -38,28 +48,37 @@ final class RFBView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    func connect(socketPath: String) {
-        Thread.detachNewThread { [weak self] in
-            guard let client = try? RFBClient.connect(socketPath: socketPath) else { return }
-            client.onFrame = { [weak self] frame in
-                guard let image = Self.image(from: frame) else { return }
-                DispatchQueue.main.async {
-                    self?.frameSize = CGSize(width: frame.width, height: frame.height)
-                    self?.layer?.contents = image
+    func connect(screens paths: [String]) {
+        screens = paths.map { _ in Screen() }
+        for (index, path) in paths.enumerated() {
+            Thread.detachNewThread { [weak self] in
+                guard let client = try? RFBClient.connect(socketPath: path) else { return }
+                client.onFrame = { [weak self] frame in
+                    guard let image = Self.image(from: frame) else { return }
+                    DispatchQueue.main.async { self?.show(image, size: CGSize(width: frame.width, height: frame.height), from: index) }
                 }
-            }
-            DispatchQueue.main.async {
-                guard let self else { client.stop(); return }
-                self.client = client
-                client.start()
-                self.window?.makeFirstResponder(self)
+                DispatchQueue.main.async {
+                    guard let self, self.screens.indices.contains(index) else { client.stop(); return }
+                    self.screens[index].client = client
+                    client.start()
+                    self.window?.makeFirstResponder(self)
+                }
             }
         }
     }
 
+    private func show(_ image: CGImage, size: CGSize, from index: Int) {
+        guard screens.indices.contains(index) else { return }
+        screens[index].image = image
+        screens[index].size = size
+        screens[index].frames += 1
+        if index != active, screens[index].frames > 1 { active = index }
+        if index == active { layer?.contents = image }
+    }
+
     func disconnect() {
-        client?.stop()
-        client = nil
+        screens.forEach { $0.client?.stop() }
+        screens = []
     }
 
     private static func image(from frame: RFBClient.Frame) -> CGImage? {

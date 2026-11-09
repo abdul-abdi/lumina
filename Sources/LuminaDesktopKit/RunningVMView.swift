@@ -150,8 +150,8 @@ public struct RunningVMView: View {
                 LuminaVirtualMachineView(virtualMachine: vm, capturesSystemKeys: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black)
-            } else if let socket = session.qemuDisplay {
-                QEMUDisplayView(socket: socket)
+            } else if let sockets = session.qemuDisplay {
+                QEMUDisplayView(sockets: sockets)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black)
             } else {

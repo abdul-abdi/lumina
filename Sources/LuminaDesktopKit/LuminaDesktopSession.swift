@@ -108,7 +108,7 @@ public final class LuminaDesktopSession: Identifiable {
     private var restartAfterInstall = false
     private var qemu: Process?
     private var qemuQuitObserver: NSObjectProtocol?
-    public private(set) var qemuDisplay: URL?
+    public private(set) var qemuDisplay: QEMUWindows.DisplaySockets?
     private var installActivity: NSObjectProtocol?
 
     /// Forwarder keeping `VZVirtualMachineDelegate` callbacks alive.
@@ -610,10 +610,10 @@ public final class LuminaDesktopSession: Identifiable {
                 appendFirstBootLog(events: plan.events, to: bundle.logsDirectory)
                 media = [iso] + plan.seedISOs
             }
-            let socket = QEMUWindows.displaySocket(for: bundle)
-            let process = try QEMUWindows.launch(bundle: bundle, media: media, headless: false, vncSocket: socket)
+            let sockets = QEMUWindows.displaySockets(for: bundle)
+            let process = try QEMUWindows.launch(bundle: bundle, media: media, headless: false, display: sockets)
             qemu = process
-            qemuDisplay = socket
+            qemuDisplay = sockets
             qemuQuitObserver = NotificationCenter.default.addObserver(
                 forName: NSApplication.willTerminateNotification, object: nil, queue: nil
             ) { _ in

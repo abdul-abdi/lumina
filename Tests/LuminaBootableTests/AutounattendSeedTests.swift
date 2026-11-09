@@ -86,6 +86,10 @@ import Testing
         #expect(modify == Array(1...modify.count))
     }
 
+    @Test func firstLogonStagesTheVirtioDisplayDriver() {
+        #expect(xml.contains("NetKVM viorng vioserial Balloon viogpudo"))
+    }
+
     @Test func firstLogonKeepsTheDisplayOn() {
         #expect(xml.contains("powercfg /change monitor-timeout-ac 0"))
         #expect(xml.contains("powercfg /change standby-timeout-ac 0"))

@@ -40,7 +40,7 @@ import Testing
         #expect(devices.contains("nvme,drive=sys,serial=lumina0"))
         #expect(devices.contains("usb-storage,drive=media0"))
         #expect(devices.contains("usb-storage,drive=media1"))
-        #expect(devices.contains("ramfb"))
+        #expect(devices.contains("ramfb,id=fb0"))
         #expect(value(after: "-display", in: args) == ["cocoa,zoom-to-fit=on,zoom-interpolation=on"])
         #expect(value(after: "-monitor", in: args) == ["stdio"])
     }
@@ -51,17 +51,29 @@ import Testing
         #expect(value(after: "-display", in: args) == ["none"])
     }
 
-    @Test func embeddedDisplayServesVNCOnAPrivateSocketWithoutAWindow() {
-        let socket = URL(fileURLWithPath: "/Users/x/.lumina/run/ABCD1234.vnc")
-        let args = QEMUWindows.arguments(bundle: bundle(), paths: paths, media: [], headless: false, vncSocket: socket)
+    @Test func embeddedDisplayServesBootAndGPUScreensOnPrivateSockets() {
+        let sockets = QEMUWindows.DisplaySockets(
+            boot: URL(fileURLWithPath: "/Users/x/.lumina/run/ABCD1234.vnc"),
+            gpu: URL(fileURLWithPath: "/Users/x/.lumina/run/ABCD1234-gpu.vnc")
+        )
+        let args = QEMUWindows.arguments(bundle: bundle(), paths: paths, media: [], headless: false, display: sockets)
         #expect(value(after: "-display", in: args) == ["none"])
-        #expect(value(after: "-vnc", in: args) == ["unix:/Users/x/.lumina/run/ABCD1234.vnc"])
+        #expect(value(after: "-vnc", in: args) == [
+            "unix:/Users/x/.lumina/run/ABCD1234.vnc,id=vboot,display=fb0",
+            "unix:/Users/x/.lumina/run/ABCD1234-gpu.vnc,id=vgpu,display=gpu0",
+        ])
+        let devices = value(after: "-device", in: args)
+        #expect(devices.contains("ramfb,id=fb0"))
+        #expect(devices.contains { $0.hasPrefix("virtio-gpu-pci,id=gpu0,xres=") })
     }
 
-    @Test func displaySocketPathFitsInSunPath() {
-        let path = QEMUWindows.displaySocket(for: bundle()).path
-        #expect(path.utf8.count < 104)
-        #expect(path.hasSuffix(".vnc"))
+    @Test func displaySocketPathsFitInSunPath() {
+        let sockets = QEMUWindows.displaySockets(for: bundle())
+        for url in [sockets.boot, sockets.gpu] {
+            #expect(url.path.utf8.count < 104)
+            #expect(url.path.hasSuffix(".vnc"))
+        }
+        #expect(sockets.boot != sockets.gpu)
     }
 
     @Test func networkUsesVirtioWithNetKVM() {

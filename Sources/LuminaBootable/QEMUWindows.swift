@@ -38,12 +38,25 @@ public enum QEMUWindows {
         bundle.rootURL.appendingPathComponent("qemu-efi-vars.fd")
     }
 
-    public static func displaySocket(for bundle: VMBundle) -> URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".lumina/run/\(bundle.manifest.id.uuidString.prefix(8)).vnc")
+    public struct DisplaySockets: Sendable, Equatable {
+        public var boot: URL
+        public var gpu: URL
+
+        public init(boot: URL, gpu: URL) {
+            self.boot = boot
+            self.gpu = gpu
+        }
     }
 
-    public static func arguments(bundle: VMBundle, paths: Paths, media: [URL], headless: Bool, vncSocket: URL? = nil) -> [String] {
+    static let gpuResolution = (width: 1920, height: 1200)
+
+    public static func displaySockets(for bundle: VMBundle) -> DisplaySockets {
+        let run = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".lumina/run")
+        let id = bundle.manifest.id.uuidString.prefix(8)
+        return DisplaySockets(boot: run.appendingPathComponent("\(id).vnc"), gpu: run.appendingPathComponent("\(id)-gpu.vnc"))
+    }
+
+    public static func arguments(bundle: VMBundle, paths: Paths, media: [URL], headless: Bool, display: DisplaySockets? = nil) -> [String] {
         let m = bundle.manifest
         var args = [
             "-name", m.name,
@@ -54,7 +67,8 @@ public enum QEMUWindows {
             "-m", "\(m.memoryBytes / 1_048_576)",
             "-drive", "if=pflash,format=raw,readonly=on,file=\(paths.firmware.path)",
             "-drive", "if=pflash,format=raw,file=\(varsURL(for: bundle).path)",
-            "-device", "ramfb",
+            "-device", "ramfb,id=fb0",
+            "-device", "virtio-gpu-pci,id=gpu0,xres=\(gpuResolution.width),yres=\(gpuResolution.height)",
             "-device", "qemu-xhci",
             "-device", "usb-kbd",
             "-device", "usb-tablet",
@@ -62,11 +76,14 @@ public enum QEMUWindows {
             "-device", "nvme,drive=sys,serial=lumina0",
             "-nic", "user,model=virtio-net-pci\(m.macAddress.map { ",mac=\($0)" } ?? "")",
             "-rtc", "base=localtime",
-            "-display", headless || vncSocket != nil ? "none" : "cocoa,zoom-to-fit=on,zoom-interpolation=on",
+            "-display", headless || display != nil ? "none" : "cocoa,zoom-to-fit=on,zoom-interpolation=on",
             "-monitor", "stdio",
         ]
-        if let vncSocket {
-            args += ["-vnc", "unix:\(vncSocket.path)"]
+        if let display {
+            args += [
+                "-vnc", "unix:\(display.boot.path),id=vboot,display=fb0",
+                "-vnc", "unix:\(display.gpu.path),id=vgpu,display=gpu0",
+            ]
         }
         for (index, url) in media.enumerated() {
             args += [
@@ -77,11 +94,11 @@ public enum QEMUWindows {
         return args
     }
 
-    public static func launch(bundle: VMBundle, media: [URL], headless: Bool, vncSocket: URL? = nil) throws -> Process {
+    public static func launch(bundle: VMBundle, media: [URL], headless: Bool, display: DisplaySockets? = nil) throws -> Process {
         let paths = try locate()
-        if let vncSocket {
-            try FileManager.default.createDirectory(at: vncSocket.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? FileManager.default.removeItem(at: vncSocket)
+        if let display {
+            try FileManager.default.createDirectory(at: display.boot.deletingLastPathComponent(), withIntermediateDirectories: true)
+            for socket in [display.boot, display.gpu] { try? FileManager.default.removeItem(at: socket) }
         }
         let vars = varsURL(for: bundle)
         if !FileManager.default.fileExists(atPath: vars.path) {
@@ -94,7 +111,7 @@ public enum QEMUWindows {
 
         let process = Process()
         process.executableURL = paths.binary
-        process.arguments = arguments(bundle: bundle, paths: paths, media: media, headless: headless, vncSocket: vncSocket)
+        process.arguments = arguments(bundle: bundle, paths: paths, media: media, headless: headless, display: display)
         process.standardInput = Pipe()
         process.standardOutput = log
         process.standardError = log
