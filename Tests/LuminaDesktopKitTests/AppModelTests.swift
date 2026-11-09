@@ -131,7 +131,7 @@ import Testing
         #expect(ids.contains("ubuntu-24.04"))
         #expect(ids.contains("kali-rolling"))
         #expect(ids.contains("fedora-42"))
-        #expect(ids.contains("debian-12"))
+        #expect(ids.contains("debian-13"))
         #expect(ids.contains("windows-11-arm"))
         #expect(ids.contains("byo-file"))
     }

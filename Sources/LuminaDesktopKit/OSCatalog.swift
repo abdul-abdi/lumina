@@ -39,7 +39,7 @@ public enum OSCatalog {
         tile(for: "fedora-42", name: "Fedora 42", glyph: "circle.grid.cross.fill",
              desc: "Bleeding-edge GNOME from Red Hat. Boots straight into the live desktop.",
              constraint: "Live session, install from the desktop"),
-        tile(for: "debian-12", name: "Debian 12", glyph: "leaf.fill",
+        tile(for: "debian-13", name: "Debian 13", glyph: "leaf.fill",
              desc: "Conservative and dependable. Installs unattended with GNOME; sign in as lumina / lumina.",
              constraint: "First boot installs Debian (20-30 min)"),
 

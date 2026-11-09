@@ -214,7 +214,7 @@ struct LuminaCommands: Commands {
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Kali (rolling)") { openWizard(tile: "kali-rolling") }
                 Button("Fedora Workstation 42") { openWizard(tile: "fedora-42") }
-                Button("Debian 12") { openWizard(tile: "debian-12") }
+                Button("Debian 13") { openWizard(tile: "debian-13") }
                 Divider()
                 Button("Windows 11 on ARM") { openWizard(tile: "windows-11-arm") }
                     .keyboardShortcut("w", modifiers: [.command, .shift])

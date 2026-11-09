@@ -98,12 +98,12 @@ public enum DesktopOSCatalog {
             recommendedDiskBytes: 32 * 1024 * 1024 * 1024
         ),
         DesktopOSEntry(
-            id: "debian-12",
-            displayName: "Debian 12.12 bookworm (ARM64 netinst)",
+            id: "debian-13",
+            displayName: "Debian 13.7 trixie (ARM64 netinst)",
             family: .linux,
-            isoURL: URL(string: "https://cdimage.debian.org/cdimage/archive/12.12.0/arm64/iso-cd/debian-12.12.0-arm64-netinst.iso")!,
-            sha256: "0dd2f82a5dd53cb9c6abd92d30070d23bcbfd7dfb55309be4ac07245df3999b9",
-            isoSizeBytes: 500_000_000,
+            isoURL: URL(string: "https://cdimage.debian.org/cdimage/release/13.7.0/arm64/iso-cd/debian-13.7.0-arm64-netinst.iso")!,
+            sha256: "6e93fa1759bd9d4b0fc11e938987de6967ee7de5297dac1be27c3a75cc17024b",
+            isoSizeBytes: 735_358_976,
             recommendedMemoryBytes: 4 * 1024 * 1024 * 1024,
             recommendedCPUs: 4,
             recommendedDiskBytes: 16 * 1024 * 1024 * 1024

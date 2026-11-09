@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test func debianEntryPresent() throws {
-        let entry = try #require(DesktopOSCatalog.entry(for: "debian-12"))
+        let entry = try #require(DesktopOSCatalog.entry(for: "debian-13"))
         #expect(entry.family == .linux)
         #expect(entry.isoURL.scheme == "https")
     }
@@ -59,7 +59,7 @@ import Testing
         #expect(ids.contains("ubuntu-24.04"))
         #expect(ids.contains("kali-rolling"))
         #expect(ids.contains("fedora-42"))
-        #expect(ids.contains("debian-12"))
+        #expect(ids.contains("debian-13"))
     }
 
     @Test func unknownIDReturnsNil() {
@@ -84,9 +84,9 @@ import Testing
 
     @Test func suggestArm64Equivalent_matchesDebianFromAmd64Filename() throws {
         let entry = try #require(DesktopOSCatalog.suggestArm64Equivalent(
-            forFilename: "debian-12.12.0-amd64-netinst.iso"
+            forFilename: "debian-13.7.0-amd64-netinst.iso"
         ))
-        #expect(entry.id == "debian-12")
+        #expect(entry.id == "debian-13")
     }
 
     @Test func suggestArm64Equivalent_returnsNilForUnknownDistro() {
