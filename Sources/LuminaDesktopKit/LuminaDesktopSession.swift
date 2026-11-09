@@ -107,7 +107,8 @@ public final class LuminaDesktopSession: Identifiable {
     private var installTask: Task<Void, any Error>?
     private var restartAfterInstall = false
     private var qemu: Process?
-    public var runsInOwnWindow: Bool { qemu != nil }
+    private var qemuQuitObserver: NSObjectProtocol?
+    public private(set) var qemuDisplay: URL?
     private var installActivity: NSObjectProtocol?
 
     /// Forwarder keeping `VZVirtualMachineDelegate` callbacks alive.
@@ -609,8 +610,17 @@ public final class LuminaDesktopSession: Identifiable {
                 appendFirstBootLog(events: plan.events, to: bundle.logsDirectory)
                 media = [iso] + plan.seedISOs
             }
-            let process = try QEMUWindows.launch(bundle: bundle, media: media, headless: false)
+            let socket = QEMUWindows.displaySocket(for: bundle)
+            let process = try QEMUWindows.launch(bundle: bundle, media: media, headless: false, vncSocket: socket)
             qemu = process
+            qemuDisplay = socket
+            qemuQuitObserver = NotificationCenter.default.addObserver(
+                forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+            ) { _ in
+                QEMUWindows.send("quit", to: process)
+                Thread.sleep(forTimeInterval: 0.5)
+                if process.isRunning { process.terminate() }
+            }
             process.terminationHandler = { [weak self] _ in
                 Task { @MainActor in self?.qemuExited() }
             }
@@ -637,13 +647,15 @@ public final class LuminaDesktopSession: Identifiable {
 
     private func qemuExited() {
         guard qemu != nil else { return }
-        qemu = nil
+        releaseQEMU()
         handleExternalStop(reason: nil)
     }
 
-    public func showOwnWindow() {
-        guard let qemu else { return }
-        NSRunningApplication(processIdentifier: qemu.processIdentifier)?.activate()
+    private func releaseQEMU() {
+        qemu = nil
+        qemuDisplay = nil
+        qemuQuitObserver.map(NotificationCenter.default.removeObserver)
+        qemuQuitObserver = nil
     }
 
     private func endInstallActivity() {
@@ -682,7 +694,7 @@ public final class LuminaDesktopSession: Identifiable {
             await macVM.shutdown()
         }
         if let qemu {
-            self.qemu = nil
+            releaseQEMU()
             qemu.terminationHandler = nil
             QEMUWindows.send("quit", to: qemu)
             for _ in 0..<30 where qemu.isRunning { try? await Task.sleep(for: .milliseconds(100)) }

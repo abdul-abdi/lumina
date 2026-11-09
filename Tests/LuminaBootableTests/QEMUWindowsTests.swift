@@ -51,6 +51,19 @@ import Testing
         #expect(value(after: "-display", in: args) == ["none"])
     }
 
+    @Test func embeddedDisplayServesVNCOnAPrivateSocketWithoutAWindow() {
+        let socket = URL(fileURLWithPath: "/Users/x/.lumina/run/ABCD1234.vnc")
+        let args = QEMUWindows.arguments(bundle: bundle(), paths: paths, media: [], headless: false, vncSocket: socket)
+        #expect(value(after: "-display", in: args) == ["none"])
+        #expect(value(after: "-vnc", in: args) == ["unix:/Users/x/.lumina/run/ABCD1234.vnc"])
+    }
+
+    @Test func displaySocketPathFitsInSunPath() {
+        let path = QEMUWindows.displaySocket(for: bundle()).path
+        #expect(path.utf8.count < 104)
+        #expect(path.hasSuffix(".vnc"))
+    }
+
     @Test func networkUsesVirtioWithNetKVM() {
         let args = QEMUWindows.arguments(bundle: bundle(), paths: paths, media: [], headless: false)
         #expect(value(after: "-nic", in: args).first?.contains("model=virtio-net-pci") == true)

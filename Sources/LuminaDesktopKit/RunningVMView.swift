@@ -150,8 +150,10 @@ public struct RunningVMView: View {
                 LuminaVirtualMachineView(virtualMachine: vm, capturesSystemKeys: true)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black)
-            } else if session.runsInOwnWindow {
-                ownWindowScreen
+            } else if let socket = session.qemuDisplay {
+                QEMUDisplayView(socket: socket)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black)
             } else {
                 connectingScreen
             }
@@ -238,25 +240,6 @@ public struct RunningVMView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-    }
-
-    private var ownWindowScreen: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "macwindow.on.rectangle")
-                .font(.system(size: 40, weight: .light))
-                .foregroundStyle(LuminaTheme.accent)
-            Text("\(session.bundle.manifest.name) is running in its own window")
-                .font(LuminaTheme.title)
-                .foregroundStyle(LuminaTheme.ink)
-            Text("Windows runs on QEMU, so its screen opens in a separate window. Stop and Pause here still control it.")
-                .font(.system(size: 13))
-                .foregroundStyle(LuminaTheme.inkDim)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-            Button("Show Window") { session.showOwnWindow() }
-                .buttonStyle(.borderedProminent)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var connectingScreen: some View {

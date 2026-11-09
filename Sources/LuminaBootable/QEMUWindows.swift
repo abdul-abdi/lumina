@@ -38,7 +38,12 @@ public enum QEMUWindows {
         bundle.rootURL.appendingPathComponent("qemu-efi-vars.fd")
     }
 
-    public static func arguments(bundle: VMBundle, paths: Paths, media: [URL], headless: Bool) -> [String] {
+    public static func displaySocket(for bundle: VMBundle) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".lumina/run/\(bundle.manifest.id.uuidString.prefix(8)).vnc")
+    }
+
+    public static func arguments(bundle: VMBundle, paths: Paths, media: [URL], headless: Bool, vncSocket: URL? = nil) -> [String] {
         let m = bundle.manifest
         var args = [
             "-name", m.name,
@@ -57,9 +62,12 @@ public enum QEMUWindows {
             "-device", "nvme,drive=sys,serial=lumina0",
             "-nic", "user,model=virtio-net-pci\(m.macAddress.map { ",mac=\($0)" } ?? "")",
             "-rtc", "base=localtime",
-            "-display", headless ? "none" : "cocoa,zoom-to-fit=on,zoom-interpolation=on",
+            "-display", headless || vncSocket != nil ? "none" : "cocoa,zoom-to-fit=on,zoom-interpolation=on",
             "-monitor", "stdio",
         ]
+        if let vncSocket {
+            args += ["-vnc", "unix:\(vncSocket.path)"]
+        }
         for (index, url) in media.enumerated() {
             args += [
                 "-drive", "if=none,id=media\(index),media=cdrom,readonly=on,file=\(url.path)",
@@ -69,8 +77,12 @@ public enum QEMUWindows {
         return args
     }
 
-    public static func launch(bundle: VMBundle, media: [URL], headless: Bool) throws -> Process {
+    public static func launch(bundle: VMBundle, media: [URL], headless: Bool, vncSocket: URL? = nil) throws -> Process {
         let paths = try locate()
+        if let vncSocket {
+            try FileManager.default.createDirectory(at: vncSocket.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: vncSocket)
+        }
         let vars = varsURL(for: bundle)
         if !FileManager.default.fileExists(atPath: vars.path) {
             try FileManager.default.copyItem(at: paths.varsTemplate, to: vars)
@@ -82,7 +94,7 @@ public enum QEMUWindows {
 
         let process = Process()
         process.executableURL = paths.binary
-        process.arguments = arguments(bundle: bundle, paths: paths, media: media, headless: headless)
+        process.arguments = arguments(bundle: bundle, paths: paths, media: media, headless: headless, vncSocket: vncSocket)
         process.standardInput = Pipe()
         process.standardOutput = log
         process.standardError = log

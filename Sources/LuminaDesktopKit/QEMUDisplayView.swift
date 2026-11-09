@@ -1,0 +1,143 @@
+import AppKit
+import SwiftUI
+
+struct QEMUDisplayView: NSViewRepresentable {
+    let socket: URL
+
+    func makeNSView(context: Context) -> RFBView {
+        let view = RFBView()
+        view.connect(socketPath: socket.path)
+        return view
+    }
+
+    func updateNSView(_ nsView: RFBView, context: Context) {}
+
+    static func dismantleNSView(_ nsView: RFBView, coordinator: ()) {
+        nsView.disconnect()
+    }
+}
+
+final class RFBView: NSView {
+    private var client: RFBClient?
+    private var frameSize = CGSize(width: 800, height: 600)
+    private var buttons: UInt8 = 0
+    private var modifiers: NSEvent.ModifierFlags = []
+    private var tracking: NSTrackingArea?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.cgColor
+        layer?.contentsGravity = .resizeAspect
+        layer?.magnificationFilter = .linear
+        layer?.minificationFilter = .linear
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    func connect(socketPath: String) {
+        Thread.detachNewThread { [weak self] in
+            guard let client = try? RFBClient.connect(socketPath: socketPath) else { return }
+            client.onFrame = { [weak self] frame in
+                guard let image = Self.image(from: frame) else { return }
+                DispatchQueue.main.async {
+                    self?.frameSize = CGSize(width: frame.width, height: frame.height)
+                    self?.layer?.contents = image
+                }
+            }
+            DispatchQueue.main.async {
+                guard let self else { client.stop(); return }
+                self.client = client
+                client.start()
+                self.window?.makeFirstResponder(self)
+            }
+        }
+    }
+
+    func disconnect() {
+        client?.stop()
+        client = nil
+    }
+
+    private static func image(from frame: RFBClient.Frame) -> CGImage? {
+        guard frame.width > 0, frame.height > 0,
+              let provider = CGDataProvider(data: Data(frame.pixels) as CFData) else { return nil }
+        return CGImage(
+            width: frame.width, height: frame.height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: frame.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+        )
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking { removeTrackingArea(tracking) }
+        let area = NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    private func guestPoint(_ event: NSEvent) -> (Int, Int) {
+        let p = convert(event.locationInWindow, from: nil)
+        let scale = min(bounds.width / frameSize.width, bounds.height / frameSize.height)
+        let shown = CGSize(width: frameSize.width * scale, height: frameSize.height * scale)
+        let origin = CGPoint(x: (bounds.width - shown.width) / 2, y: (bounds.height - shown.height) / 2)
+        let x = (p.x - origin.x) / scale
+        let y = frameSize.height - (p.y - origin.y) / scale
+        return (Int(min(max(x, 0), frameSize.width - 1)), Int(min(max(y, 0), frameSize.height - 1)))
+    }
+
+    private func pointer(_ event: NSEvent, buttons: UInt8? = nil) {
+        if let buttons { self.buttons = buttons }
+        let (x, y) = guestPoint(event)
+        client?.sendPointer(x: x, y: y, buttons: self.buttons)
+    }
+
+    override func mouseMoved(with event: NSEvent) { pointer(event) }
+    override func mouseDragged(with event: NSEvent) { pointer(event) }
+    override func rightMouseDragged(with event: NSEvent) { pointer(event) }
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        pointer(event, buttons: buttons | 1)
+    }
+    override func mouseUp(with event: NSEvent) { pointer(event, buttons: buttons & ~1) }
+    override func rightMouseDown(with event: NSEvent) { pointer(event, buttons: buttons | 4) }
+    override func rightMouseUp(with event: NSEvent) { pointer(event, buttons: buttons & ~4) }
+    override func otherMouseDown(with event: NSEvent) { pointer(event, buttons: buttons | 2) }
+    override func otherMouseUp(with event: NSEvent) { pointer(event, buttons: buttons & ~2) }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard event.scrollingDeltaY != 0 else { return }
+        let wheel: UInt8 = event.scrollingDeltaY > 0 ? 8 : 16
+        pointer(event, buttons: buttons | wheel)
+        pointer(event, buttons: buttons & ~wheel)
+    }
+
+    override func keyDown(with event: NSEvent) { key(event, down: true) }
+    override func keyUp(with event: NSEvent) { key(event, down: false) }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self, event.modifierFlags.contains(.command) else { return false }
+        key(event, down: true)
+        key(event, down: false)
+        return true
+    }
+
+    private func key(_ event: NSEvent, down: Bool) {
+        guard let sym = RFBKeys.keysym(keyCode: event.keyCode, characters: event.charactersIgnoringModifiers) else { return }
+        client?.sendKey(sym, down: down)
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        let pairs: [(NSEvent.ModifierFlags, UInt32)] = [(.shift, 0xffe1), (.control, 0xffe3), (.option, 0xffe9), (.command, 0xffeb), (.capsLock, 0xffe5)]
+        let now = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        for (flag, sym) in pairs where now.contains(flag) != modifiers.contains(flag) {
+            client?.sendKey(sym, down: now.contains(flag))
+        }
+        modifiers = now
+    }
+}
