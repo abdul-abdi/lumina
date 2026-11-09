@@ -57,7 +57,7 @@ public enum QEMUWindows {
             "-device", "nvme,drive=sys,serial=lumina0",
             "-nic", "user,model=virtio-net-pci\(m.macAddress.map { ",mac=\($0)" } ?? "")",
             "-rtc", "base=localtime",
-            "-display", headless ? "none" : "cocoa",
+            "-display", headless ? "none" : "cocoa,zoom-to-fit=on,zoom-interpolation=on",
             "-monitor", "stdio",
         ]
         for (index, url) in media.enumerated() {

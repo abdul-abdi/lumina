@@ -41,7 +41,7 @@ import Testing
         #expect(devices.contains("usb-storage,drive=media0"))
         #expect(devices.contains("usb-storage,drive=media1"))
         #expect(devices.contains("ramfb"))
-        #expect(value(after: "-display", in: args) == ["cocoa"])
+        #expect(value(after: "-display", in: args) == ["cocoa,zoom-to-fit=on,zoom-interpolation=on"])
         #expect(value(after: "-monitor", in: args) == ["stdio"])
     }
 
