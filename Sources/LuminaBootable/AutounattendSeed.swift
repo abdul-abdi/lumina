@@ -227,6 +227,11 @@ public struct AutounattendSeed: Sendable {
                   <CommandLine>cmd.exe /c powercfg /change monitor-timeout-ac 0 &amp; powercfg /change standby-timeout-ac 0</CommandLine>
                   <Description>Keep the VM display on and the VM awake</Description>
                 </SynchronousCommand>
+                <SynchronousCommand wcm:action="add">
+                  <Order>3</Order>
+                  <CommandLine>cmd.exe /c timeout /t 15 /nobreak &amp; DisplaySwitch.exe /external</CommandLine>
+                  <Description>Show the desktop only on the virtio-gpu screen, not the boot framebuffer</Description>
+                </SynchronousCommand>
               </FirstLogonCommands>
               <RegisteredOrganization>Lumina VM</RegisteredOrganization>
               <RegisteredOwner>\#(xName)</RegisteredOwner>
