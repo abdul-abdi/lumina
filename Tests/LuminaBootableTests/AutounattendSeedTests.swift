@@ -71,3 +71,23 @@ import Testing
         #expect(xml.contains("<InputLocale>0409:00000409</InputLocale>"))
     }
 }
+
+@Suite struct AutounattendDiskConfigTests {
+    private let xml = AutounattendSeed.defaultXML(username: "lumina", hostname: "vm")
+
+    private func orders(in block: String) -> [Int] {
+        guard let start = xml.range(of: "<\(block)>"), let end = xml.range(of: "</\(block)>") else { return [] }
+        let body = xml[start.upperBound..<end.lowerBound]
+        return body.components(separatedBy: "<Order>").dropFirst().compactMap { Int($0.prefix { $0.isNumber }) }
+    }
+
+    @Test func modifyPartitionOrdersAreASequence() {
+        let modify = orders(in: "ModifyPartitions")
+        #expect(modify == Array(1...modify.count))
+    }
+
+    @Test func installTargetIsExplicitOnly() {
+        #expect(xml.contains("<PartitionID>3</PartitionID>"))
+        #expect(!xml.contains("InstallToAvailablePartition"))
+    }
+}

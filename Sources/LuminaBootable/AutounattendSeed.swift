@@ -107,7 +107,6 @@ public struct AutounattendSeed: Sendable {
                     <DiskID>0</DiskID>
                     <PartitionID>3</PartitionID>
                   </InstallTo>
-                  <InstallToAvailablePartition>true</InstallToAvailablePartition>
                 </OSImage>
               </ImageInstall>
               <DiskConfiguration>
@@ -139,7 +138,7 @@ public struct AutounattendSeed: Sendable {
                       <Label>System</Label>
                     </ModifyPartition>
                     <ModifyPartition wcm:action="add">
-                      <Order>3</Order>
+                      <Order>2</Order>
                       <PartitionID>3</PartitionID>
                       <Format>NTFS</Format>
                       <Label>Windows</Label>
