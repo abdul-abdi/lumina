@@ -175,6 +175,7 @@ public final class LuminaDesktopSession: Identifiable {
             return
         }
 
+        HostMemory.warning(vmBytes: mutableBundle.manifest.memoryBytes).map { flash($0, seconds: 12) }
         let isInstallPhase = mutableBundle.manifest.lastBootedAt == nil
         if isInstallPhase, installActivity == nil {
             installActivity = ProcessInfo.processInfo.beginActivity(
@@ -650,10 +651,10 @@ public final class LuminaDesktopSession: Identifiable {
         installActivity = nil
     }
 
-    private func flash(_ message: String) {
+    private func flash(_ message: String, seconds: Int = 3) {
         notice = message
         Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(seconds))
             if self?.notice == message { self?.notice = nil }
         }
     }
