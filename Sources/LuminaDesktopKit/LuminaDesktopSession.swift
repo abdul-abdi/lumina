@@ -609,6 +609,7 @@ public final class LuminaDesktopSession: Identifiable {
                 guard let iso = cdrom else {
                     throw QEMUWindows.Error(description: "No Windows 11 ARM64 ISO is attached to this VM.")
                 }
+                try bundle.resetDiskForReinstall()
                 let plan = try prepareFirstBoot(bundle: bundle, attachedISO: iso, captureSerial: false, isFirstBoot: true)
                 appendFirstBootLog(events: plan.events, to: bundle.logsDirectory)
                 media = [iso] + plan.seedISOs

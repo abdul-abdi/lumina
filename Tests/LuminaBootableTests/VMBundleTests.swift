@@ -217,6 +217,24 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: bundle.rootURL.appendingPathComponent("pending-iso.path").path))
     }
 
+    @Test func reinstallStartsFromABlankDiskAndFreshFirmwareVars() throws {
+        let bundle = try windowsBundle()
+        defer { try? FileManager.default.removeItem(at: bundle.rootURL) }
+        let handle = try FileHandle(forWritingTo: bundle.primaryDiskURL)
+        try handle.write(contentsOf: Data(repeating: 7, count: 2 << 20))
+        try handle.close()
+        let vars = bundle.rootURL.appendingPathComponent("qemu-efi-vars.fd")
+        try Data("vars".utf8).write(to: vars)
+
+        try bundle.resetDiskForReinstall()
+
+        let values = try bundle.primaryDiskURL.resourceValues(forKeys: [.fileSizeKey, .totalFileAllocatedSizeKey])
+        #expect(values.fileSize == 64 << 20)
+        #expect((values.totalFileAllocatedSize ?? 0) < 1 << 20)
+        #expect(!FileManager.default.fileExists(atPath: vars.path))
+        #expect(FileManager.default.fileExists(atPath: bundle.rootURL.appendingPathComponent("pending-iso.path").path))
+    }
+
     @Test func aDiskWithTheImageAppliedCountsAsInstalled() throws {
         let bundle = try windowsBundle()
         defer { try? FileManager.default.removeItem(at: bundle.rootURL) }

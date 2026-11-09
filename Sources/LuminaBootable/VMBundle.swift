@@ -275,6 +275,13 @@ public struct VMBundle: Sendable, Equatable {
         return UInt64(allocated) >= minimumBytes
     }
 
+    public func resetDiskForReinstall() throws {
+        let fm = FileManager.default
+        try? fm.removeItem(at: primaryDiskURL)
+        try? fm.removeItem(at: rootURL.appendingPathComponent("qemu-efi-vars.fd"))
+        try DiskImageAllocator.allocate(at: primaryDiskURL, logicalSize: manifest.diskBytes)
+    }
+
     public mutating func recordBoot(at date: Date = Date()) throws {
         var leftovers = manifest.lastBootedAt == nil
             ? ["pending-iso.path", "cidata", "cidata.iso"]

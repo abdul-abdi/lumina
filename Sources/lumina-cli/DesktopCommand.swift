@@ -432,6 +432,7 @@ enum DesktopRunner {
                 FileHandle.standardError.write(Data("error: no Windows ISO attached; recreate the VM with --iso <Windows 11 ARM64 ISO>\n".utf8))
                 throw ExitCode(1)
             }
+            try bundle.resetDiskForReinstall()
             if WindowsDrivers.cachedISO == nil {
                 FileHandle.standardError.write(Data("Downloading the virtio drivers Windows needs for networking (~880 MB, cached)…\n".utf8))
                 do {
