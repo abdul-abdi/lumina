@@ -127,11 +127,13 @@ public enum QEMUWindows {
         try? pipe.fileHandleForWriting.write(contentsOf: Data((command + "\n").utf8))
     }
 
+    static let bootPromptKey = "down"
+
     static func pressKeyForInstaller(_ process: Process) {
         Thread.detachNewThread {
             for _ in 0..<15 {
                 Thread.sleep(forTimeInterval: 1.5)
-                send("sendkey ret", to: process)
+                send("sendkey \(bootPromptKey)", to: process)
             }
         }
     }

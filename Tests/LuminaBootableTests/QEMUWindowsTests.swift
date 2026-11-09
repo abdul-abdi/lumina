@@ -76,6 +76,10 @@ import Testing
         #expect(sockets.boot != sockets.gpu)
     }
 
+    @Test func bootPromptKeyCannotPressSetupButtons() {
+        #expect(!["ret", "kp_enter", "spc", "tab", "esc"].contains(QEMUWindows.bootPromptKey))
+    }
+
     @Test func networkUsesVirtioWithNetKVM() {
         let args = QEMUWindows.arguments(bundle: bundle(), paths: paths, media: [], headless: false)
         #expect(value(after: "-nic", in: args).first?.contains("model=virtio-net-pci") == true)
