@@ -203,14 +203,14 @@ public final class LuminaDesktopSession: Identifiable {
                 return
             }
         }
-        if mutableBundle.manifest.osFamily == .windows, isInstallPhase, WindowsDrivers.cachedISO == nil {
+        if mutableBundle.manifest.osFamily == .windows, !mutableBundle.isWindowsInstalled(), WindowsDrivers.cachedISO == nil {
             _ = try? await WindowsDrivers.ensure { [weak self] fraction in
                 Task { @MainActor in self?.installProgress = ("Downloading Windows drivers", fraction) }
             }
             installProgress = nil
         }
         if mutableBundle.manifest.osFamily == .windows {
-            bootWindows(mutableBundle, cdrom: cdromURL, isInstallPhase: isInstallPhase, start: start)
+            bootWindows(mutableBundle, cdrom: cdromURL, isInstallPhase: !mutableBundle.isWindowsInstalled(), start: start)
             return
         }
 

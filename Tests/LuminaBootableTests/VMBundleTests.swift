@@ -198,3 +198,31 @@ import Testing
         #expect(reloaded.manifest.lastBootedAt != nil)
     }
 }
+
+@Suite struct WindowsInstallStateTests {
+    private func windowsBundle() throws -> VMBundle {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lumina-win-\(UUID().uuidString)")
+        var bundle = try VMBundle.create(at: root, name: "w", osFamily: .windows, osVariant: "windows-11-arm",
+                                         memoryBytes: 4 << 30, cpuCount: 2, diskBytes: 64 << 20)
+        try DiskImageAllocator.allocate(at: bundle.primaryDiskURL, logicalSize: 64 << 20)
+        try Data("/isos/win.iso".utf8).write(to: root.appendingPathComponent("pending-iso.path"))
+        try bundle.recordBoot()
+        return bundle
+    }
+
+    @Test func anInterruptedInstallIsNotInstalledAndKeepsItsISO() throws {
+        let bundle = try windowsBundle()
+        defer { try? FileManager.default.removeItem(at: bundle.rootURL) }
+        #expect(!bundle.isWindowsInstalled(minimumBytes: 1 << 20))
+        #expect(FileManager.default.fileExists(atPath: bundle.rootURL.appendingPathComponent("pending-iso.path").path))
+    }
+
+    @Test func aDiskWithTheImageAppliedCountsAsInstalled() throws {
+        let bundle = try windowsBundle()
+        defer { try? FileManager.default.removeItem(at: bundle.rootURL) }
+        let handle = try FileHandle(forWritingTo: bundle.primaryDiskURL)
+        try handle.write(contentsOf: Data(repeating: 7, count: 2 << 20))
+        try handle.close()
+        #expect(bundle.isWindowsInstalled(minimumBytes: 1 << 20))
+    }
+}

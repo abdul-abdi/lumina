@@ -270,10 +270,19 @@ public struct VMBundle: Sendable, Equatable {
         try Self.writeManifest(manifest, into: rootURL)
     }
 
+    public func isWindowsInstalled(minimumBytes: UInt64 = 6 << 30) -> Bool {
+        let allocated = (try? primaryDiskURL.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0
+        return UInt64(allocated) >= minimumBytes
+    }
+
     public mutating func recordBoot(at date: Date = Date()) throws {
-        let leftovers = manifest.lastBootedAt == nil
+        var leftovers = manifest.lastBootedAt == nil
             ? ["pending-iso.path", "cidata", "cidata.iso"]
             : ["installer-boot.cdr", "initrd.preseeded", "linux-direct"]
+        if manifest.osFamily == .windows {
+            leftovers.removeAll { $0 == "pending-iso.path" }
+            if isWindowsInstalled() { leftovers.append("pending-iso.path") }
+        }
         for leftover in leftovers {
             try? FileManager.default.removeItem(at: rootURL.appendingPathComponent(leftover))
         }

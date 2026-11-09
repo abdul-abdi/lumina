@@ -426,7 +426,7 @@ enum DesktopRunner {
         bundle.ensureMACAddress()
         HostMemory.warning(vmBytes: bundle.manifest.memoryBytes).map { FileHandle.standardError.write(Data("warning: \($0)\n".utf8)) }
         var media: [URL] = []
-        if bundle.manifest.lastBootedAt == nil {
+        if !bundle.isWindowsInstalled() {
             guard let iso = bundle.pendingISO else {
                 FileHandle.standardError.write(Data("error: no Windows ISO attached; recreate the VM with --iso <Windows 11 ARM64 ISO>\n".utf8))
                 throw ExitCode(1)
