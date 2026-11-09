@@ -324,6 +324,7 @@ enum DesktopRunner {
         var bundle = bundle
         bundle.ensureMACAddress()
         HostMemory.warning(vmBytes: bundle.manifest.memoryBytes).map { FileHandle.standardError.write(Data("warning: \($0)\n".utf8)) }
+        VMNetLeases.warning().map { FileHandle.standardError.write(Data("warning: \($0)\n".utf8)) }
         var cdrom = cdrom
         if cdrom == nil, bundle.manifest.lastBootedAt == nil, let name = InstallerSource.displayName(for: bundle.manifest.osVariant) {
             FileHandle.standardError.write(Data("Downloading \(name) (cached after the first time)…\n".utf8))

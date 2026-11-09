@@ -176,6 +176,9 @@ public final class LuminaDesktopSession: Identifiable {
             return
         }
 
+        if mutableBundle.manifest.osFamily != .windows {
+            VMNetLeases.warning().map { flash($0, seconds: 15) }
+        }
         HostMemory.warning(vmBytes: mutableBundle.manifest.memoryBytes).map { flash($0, seconds: 12) }
         let isInstallPhase = mutableBundle.manifest.lastBootedAt == nil
         if isInstallPhase, installActivity == nil {
