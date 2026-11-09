@@ -18,12 +18,30 @@ struct QEMUDisplayView: NSViewRepresentable {
     }
 }
 
+enum ScreenContent {
+    static func isBlank(_ frame: RFBClient.Frame) -> Bool {
+        let stepX = max(1, frame.width / 128), stepY = max(1, frame.height / 256)
+        var top = Int.max, bottom = Int.min
+        for y in stride(from: 0, to: frame.height, by: stepY) {
+            for x in stride(from: 0, to: frame.width, by: stepX) {
+                let i = (y * frame.width + x) * 4
+                if frame.pixels[i] > 16 || frame.pixels[i + 1] > 16 || frame.pixels[i + 2] > 16 {
+                    top = min(top, y)
+                    bottom = max(bottom, y)
+                    break
+                }
+            }
+        }
+        return top == .max || bottom - top <= 32
+    }
+}
+
 final class RFBView: NSView {
     private struct Screen {
         var client: RFBClient?
         var image: CGImage?
         var size = CGSize(width: 800, height: 600)
-        var frames = 0
+        var live = false
     }
 
     private var screens: [Screen] = []
@@ -55,7 +73,8 @@ final class RFBView: NSView {
                 guard let client = try? RFBClient.connect(socketPath: path) else { return }
                 client.onFrame = { [weak self] frame in
                     guard let image = Self.image(from: frame) else { return }
-                    DispatchQueue.main.async { self?.show(image, size: CGSize(width: frame.width, height: frame.height), from: index) }
+                    let live = !ScreenContent.isBlank(frame)
+                    DispatchQueue.main.async { self?.show(image, size: CGSize(width: frame.width, height: frame.height), live: live, from: index) }
                 }
                 DispatchQueue.main.async {
                     guard let self, self.screens.indices.contains(index) else { client.stop(); return }
@@ -67,13 +86,17 @@ final class RFBView: NSView {
         }
     }
 
-    private func show(_ image: CGImage, size: CGSize, from index: Int) {
+    private func show(_ image: CGImage, size: CGSize, live: Bool, from index: Int) {
         guard screens.indices.contains(index) else { return }
         screens[index].image = image
         screens[index].size = size
-        screens[index].frames += 1
-        if index != active, screens[index].frames > 1 { active = index }
-        if index == active { layer?.contents = image }
+        screens[index].live = live
+        let sharp = screens.count - 1
+        let wanted = screens[sharp].live ? sharp : 0
+        if wanted != active || wanted == index {
+            active = wanted
+            layer?.contents = screens[wanted].image
+        }
     }
 
     func disconnect() {
@@ -81,7 +104,7 @@ final class RFBView: NSView {
         screens = []
     }
 
-    private static func image(from frame: RFBClient.Frame) -> CGImage? {
+    nonisolated private static func image(from frame: RFBClient.Frame) -> CGImage? {
         guard frame.width > 0, frame.height > 0,
               let provider = CGDataProvider(data: Data(frame.pixels) as CFData) else { return nil }
         return CGImage(

@@ -64,6 +64,41 @@ import Testing
         client.stop()
     }
 
+    private func frame(_ width: Int, _ height: Int, paint: (Int, Int) -> [UInt8]?) -> RFBClient.Frame {
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                guard let bgr = paint(x, y) else { continue }
+                let i = (y * width + x) * 4
+                pixels[i] = bgr[0]; pixels[i + 1] = bgr[1]; pixels[i + 2] = bgr[2]
+            }
+        }
+        return RFBClient.Frame(width: width, height: height, pixels: pixels)
+    }
+
+    @Test func blackFrameIsBlank() {
+        #expect(ScreenContent.isBlank(frame(640, 480) { _, _ in nil }))
+    }
+
+    @Test func inactiveOutputPlaceholderIsBlank() {
+        let text = frame(640, 480) { x, y in
+            (204..<436).contains(x) && (232..<248).contains(y) && (x + y) % 2 == 0 ? [0xaa, 0xaa, 0xaa] : nil
+        }
+        #expect(ScreenContent.isBlank(text))
+    }
+
+    @Test func desktopIsNotBlank() {
+        let desktop = frame(1920, 1200) { x, y in
+            y > 1150 ? [0x20, 0x20, 0x20] : [UInt8(x % 200), UInt8(y % 200), 0x40]
+        }
+        #expect(!ScreenContent.isBlank(desktop))
+    }
+
+    @Test func darkDesktopWithTaskbarIsNotBlank() {
+        let dark = frame(1920, 1200) { _, y in y > 1150 ? [0x20, 0x20, 0x20] : nil }
+        #expect(!ScreenContent.isBlank(dark))
+    }
+
     @Test func keysymsForSpecialAndPrintableKeys() {
         #expect(RFBKeys.keysym(keyCode: 36, characters: "\r") == 0xff0d)
         #expect(RFBKeys.keysym(keyCode: 51, characters: "\u{7f}") == 0xff08)
