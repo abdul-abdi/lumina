@@ -599,6 +599,42 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: iso.path))
     }
 
+    @Test func cloudImage_firstBoot_attachesItsSeedOverVirtio() throws {
+        let bundle = try makeBundle(osFamily: .linux, osVariant: "debian-13")
+        try Data("debian-13-generic-arm64.tar.xz".utf8).write(to: bundle.cloudImageMarker)
+        var deps = Self.unreachableDeps
+        deps.pickDebianMirror = { "ftp.acc.umu.se" }
+        let plan = try prepareFirstBoot(
+            bundle: bundle,
+            attachedISO: nil,
+            captureSerial: false,
+            isFirstBoot: true,
+            dependencies: deps
+        )
+        let iso = bundle.rootURL.appendingPathComponent("cidata.iso")
+        #expect(plan.cloudSeed == iso)
+        #expect(plan.seedISOs.isEmpty)
+        #expect(plan.linuxDirectKernel == nil)
+        #expect(plan.bootDisk == nil)
+        let userData = try String(contentsOf: bundle.seedDirectory.appendingPathComponent("user-data"), encoding: .utf8)
+        #expect(userData.contains("http://ftp.acc.umu.se/debian"))
+        let efi = try #require(bundle.vmOptions(cdrom: nil, plan: plan).efi)
+        #expect(efi.cdromISO == iso)
+        #expect(!efi.preferUSBCDROM)
+    }
+
+    @Test func cloudImage_laterBoots_needNothing() throws {
+        let bundle = try makeBundle(osFamily: .linux, osVariant: "debian-13", isFirstBoot: false)
+        let plan = try prepareFirstBoot(
+            bundle: bundle,
+            attachedISO: nil,
+            captureSerial: false,
+            isFirstBoot: false,
+            dependencies: Self.unreachableDeps
+        )
+        #expect(plan == FirstBootPlan.empty)
+    }
+
     @Test func laterBoots_leaveSeedDetached() throws {
         let bundle = try makeBundle(osFamily: .linux, osVariant: "omarchy", isFirstBoot: false)
         try writeSeed(into: bundle)

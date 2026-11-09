@@ -328,7 +328,9 @@ enum DesktopRunner {
         var cdrom = cdrom
         if cdrom == nil, bundle.manifest.lastBootedAt == nil, let name = InstallerSource.displayName(for: bundle.manifest.osVariant) {
             FileHandle.standardError.write(Data("Downloading \(name) (cached after the first time)…\n".utf8))
-            cdrom = try await bundle.fetchInstaller()
+            if try await !bundle.prepareCloudImage() {
+                cdrom = try await bundle.fetchInstaller()
+            }
         }
         if bundle.manifest.osFamily == .windows, bundle.manifest.lastBootedAt == nil, WindowsDrivers.cachedISO == nil {
             FileHandle.standardError.write(Data("Downloading the virtio drivers Windows needs for networking (~880 MB, cached)…\n".utf8))
@@ -361,7 +363,7 @@ enum DesktopRunner {
             try? bundle.recordBoot()
             FileHandle.standardError.write(Data(banner.utf8))
         }
-        guard stop == .guest, plan.bootDisk != nil, bundle.manifest.lastBootedAt != nil else { return stop }
+        guard stop == .guest, plan.bootDisk != nil || plan.cloudSeed != nil, bundle.manifest.lastBootedAt != nil else { return stop }
         FileHandle.standardError.write(Data("Install finished. Starting \(bundle.manifest.name) from its disk…\n".utf8))
         return try await boot(
             bundle, cdrom: nil, graphics: graphics, rosetta: rosetta, captureSerial: false,

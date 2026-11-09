@@ -25,6 +25,7 @@ public struct FirstBootPlan: Sendable, Equatable {
     public var linuxDirectCmdline: String?
     public var seedISOs: [URL]
     public var bootDisk: URL?
+    public var cloudSeed: URL?
     public var events: [Event]
 
     public enum Event: Sendable, Equatable {
@@ -162,7 +163,8 @@ public func prepareFirstBoot(
     let isDebianFamily = osVariantLower.contains("debian")
         || osVariantLower.contains("kali")
         || osVariantLower.contains("ubuntu")
-    let needsLinuxDirect = captureSerial || (isDebianFamily && isFirstBoot)
+    let usesCloudImage = isFirstBoot && !captureSerial && attachedISO == nil && bundle.usesCloudImage
+    let needsLinuxDirect = captureSerial || (isDebianFamily && isFirstBoot && !usesCloudImage)
     let isWindowsFirstBoot = bundle.manifest.osFamily == .windows && isFirstBoot
     let isUbuntu = osVariantLower.contains("ubuntu")
     if isUbuntu, isFirstBoot, !FileManager.default.fileExists(atPath: bundle.seedDirectory.path) {
@@ -171,7 +173,7 @@ public func prepareFirstBoot(
     let hasSeed = isFirstBoot
         && FileManager.default.fileExists(atPath: bundle.seedDirectory.path)
 
-    if !needsLinuxDirect && !isWindowsFirstBoot && !hasSeed {
+    if !needsLinuxDirect && !isWindowsFirstBoot && !hasSeed && !usesCloudImage {
         return .empty
     }
 
@@ -187,6 +189,23 @@ public func prepareFirstBoot(
     }
 
     var plan = FirstBootPlan.empty
+
+    if usesCloudImage, let image = CloudImage.forVariant(bundle.manifest.osVariant) {
+        do {
+            let mirror = image.usesDebianMirror ? dependencies.pickDebianMirror() : DebianMirror.fallback
+            try CloudInitSeed.write(into: bundle.seedDirectory, image: image, mirror: mirror)
+            let iso = try SeedISO.make(
+                directory: bundle.seedDirectory,
+                volumeName: "cidata",
+                at: bundle.rootURL.appendingPathComponent("cidata.iso")
+            )
+            plan.cloudSeed = iso
+            plan.events.append(.seedAttached(iso: iso))
+        } catch {
+            plan.events.append(.seedFailed(reason: "\(error)"))
+        }
+        return plan
+    }
 
     if hasSeed {
         do {
@@ -348,9 +367,9 @@ extension VMBundle {
         opts.efi = EFIBootConfig(
             variableStoreURL: efiVarsURL,
             primaryDisk: primaryDiskURL,
-            cdromISO: cdrom,
-            preferUSBCDROM: manifest.osFamily == .windows
-                || ["debian", "kali"].contains { manifest.osVariant.lowercased().hasPrefix($0) },
+            cdromISO: cdrom ?? plan.cloudSeed,
+            preferUSBCDROM: plan.cloudSeed == nil && (manifest.osFamily == .windows
+                || ["debian", "kali"].contains { manifest.osVariant.lowercased().hasPrefix($0) }),
             installPhase: manifest.lastBootedAt == nil,
             primaryDiskNVMe: manifest.osFamily == .windows,
             linuxDirectKernel: plan.linuxDirectKernel,

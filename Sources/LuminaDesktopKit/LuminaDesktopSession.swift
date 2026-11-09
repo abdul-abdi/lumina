@@ -190,8 +190,13 @@ public final class LuminaDesktopSession: Identifiable {
         var cdromURL = mutableBundle.pendingISO
         if cdromURL == nil, isInstallPhase, let name = InstallerSource.displayName(for: mutableBundle.manifest.osVariant) {
             do {
-                cdromURL = try await mutableBundle.fetchInstaller { [weak self] fraction in
+                let cloud = try await mutableBundle.prepareCloudImage { [weak self] fraction in
                     Task { @MainActor in self?.installProgress = ("Downloading \(name)", fraction) }
+                }
+                if !cloud {
+                    cdromURL = try await mutableBundle.fetchInstaller { [weak self] fraction in
+                        Task { @MainActor in self?.installProgress = ("Downloading \(name)", fraction) }
+                    }
                 }
                 installProgress = nil
             } catch {
@@ -246,7 +251,7 @@ public final class LuminaDesktopSession: Identifiable {
             return
         }
         appendFirstBootLog(events: firstBootPlan.events, to: mutableBundle.logsDirectory)
-        restartAfterInstall = firstBootPlan.bootDisk != nil
+        restartAfterInstall = firstBootPlan.bootDisk != nil || firstBootPlan.cloudSeed != nil
 
         var opts = mutableBundle.vmOptions(cdrom: cdromURL, plan: firstBootPlan)
         opts.graphics = GraphicsConfig()

@@ -77,7 +77,7 @@ public enum DesktopOSCatalog {
         ),
         DesktopOSEntry(
             id: "kali-rolling",
-            displayName: "Kali Linux 2026.3 (installer, ARM64)",
+            displayName: "Kali Linux 2026.3 (ARM64)",
             family: .linux,
             isoURL: URL(string: "https://cdimage.kali.org/kali-2026.3/kali-linux-2026.3-installer-arm64.iso")!,
             sha256: "c4a7f9bf3a0ff07c8263fe9e9b0edba0cc3d9b408f1d8f06c066df0afce23072",
@@ -99,7 +99,7 @@ public enum DesktopOSCatalog {
         ),
         DesktopOSEntry(
             id: "debian-13",
-            displayName: "Debian 13.7 trixie (ARM64 netinst)",
+            displayName: "Debian 13 trixie (ARM64)",
             family: .linux,
             isoURL: URL(string: "https://cdimage.debian.org/cdimage/release/13.7.0/arm64/iso-cd/debian-13.7.0-arm64-netinst.iso")!,
             sha256: "6e93fa1759bd9d4b0fc11e938987de6967ee7de5297dac1be27c3a75cc17024b",

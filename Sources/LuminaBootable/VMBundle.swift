@@ -284,7 +284,7 @@ public struct VMBundle: Sendable, Equatable {
 
     public mutating func recordBoot(at date: Date = Date()) throws {
         var leftovers = manifest.lastBootedAt == nil
-            ? ["pending-iso.path", "cidata", "cidata.iso"]
+            ? ["pending-iso.path", "cidata", "cidata.iso", "cloud-image"]
             : ["installer-boot.cdr", "initrd.preseeded", "linux-direct"]
         if manifest.osFamily == .windows {
             leftovers.removeAll { $0 == "pending-iso.path" }
