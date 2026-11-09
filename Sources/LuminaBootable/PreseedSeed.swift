@@ -39,6 +39,9 @@ public struct PreseedSeed: Sendable {
     public static let cmdlinePreseedFlags = "auto=true priority=critical preseed/file=/preseed.cfg"
 
     public static func cfg(forOSVariant osVariant: String) -> String {
+        let variant = osVariant.lowercased()
+        let pageSafeKernel = !(variant.contains("debian-12") || variant.contains("bookworm"))
+        let extra = pageSafeKernel ? " linux-image-arm64-16k" : ""
         let mirror: String
         let apt: String
         let packages: String
@@ -56,7 +59,7 @@ public struct PreseedSeed: Sendable {
             """
             packages = """
             tasksel tasksel/first multiselect standard
-            d-i pkgsel/include string openssh-server kali-desktop-xfce
+            d-i pkgsel/include string openssh-server kali-desktop-xfce\(extra)
             """
         } else {
             mirror = """
@@ -70,9 +73,12 @@ public struct PreseedSeed: Sendable {
             """
             packages = """
             tasksel tasksel/first multiselect standard, desktop, gnome-desktop, ssh-server
-            d-i pkgsel/include string openssh-server
+            d-i pkgsel/include string openssh-server\(extra)
             """
         }
+        let kernel = pageSafeKernel ? """
+            d-i preseed/late_command string in-target sh -c 'apt-get -y purge linux-image-arm64 $(dpkg-query -W -f="\\${Package} " "linux-image-[0-9]*-arm64"); update-grub'
+            """ : ""
         return """
         d-i debian-installer/locale string en_US.UTF-8
         d-i keyboard-configuration/xkb-keymap select us
@@ -108,6 +114,7 @@ public struct PreseedSeed: Sendable {
         d-i apt-setup/use_mirror boolean true
         \(apt)
         \(packages)
+        \(kernel)
         d-i pkgsel/upgrade select none
         popularity-contest popularity-contest/participate boolean false
         d-i grub-installer/only_debian boolean true

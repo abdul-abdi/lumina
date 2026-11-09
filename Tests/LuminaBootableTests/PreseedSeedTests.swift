@@ -48,6 +48,13 @@ import Testing
         #expect(!debian.contains("kali"))
         #expect(debian.contains("gnome-desktop"))
 
+        let trixie = PreseedSeed.cfg(forOSVariant: "debian-13")
+        for cfg in [kali, trixie] {
+            #expect(cfg.contains("linux-image-arm64-16k"))
+            #expect(cfg.contains("d-i preseed/late_command string"))
+        }
+        #expect(!debian.contains("16k"))
+
         for cfg in [kali, debian] {
             #expect(cfg.contains("d-i netcfg/dhcp_retries string 4"))
             #expect(cfg.contains("d-i grub-installer/bootdev string /dev/vda"))
