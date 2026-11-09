@@ -49,6 +49,7 @@ import Testing
         #expect(debian.contains("gnome-desktop"))
 
         let trixie = PreseedSeed.cfg(forOSVariant: "debian-13")
+        #expect(PreseedSeed.cfg(forOSVariant: "debian-13", mirror: "ftp.acc.umu.se").contains("d-i mirror/http/hostname string ftp.acc.umu.se"))
         for cfg in [kali, trixie] {
             #expect(cfg.contains("linux-image-arm64-16k"))
             #expect(cfg.contains("d-i preseed/late_command string"))

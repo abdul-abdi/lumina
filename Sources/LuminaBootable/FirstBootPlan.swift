@@ -97,19 +97,22 @@ public struct FirstBootDependencies: Sendable {
     public var generateAutounattend: Autounattender
     public var windowsDrivers: @Sendable () -> URL?
     public var makeBootDisk: BootDiskMaker?
+    public var pickDebianMirror: @Sendable () -> String
 
     public init(
         extract: @escaping Extractor,
         injectPreseed: @escaping Preseeder,
         generateAutounattend: @escaping Autounattender,
         windowsDrivers: @escaping @Sendable () -> URL? = { nil },
-        makeBootDisk: BootDiskMaker? = nil
+        makeBootDisk: BootDiskMaker? = nil,
+        pickDebianMirror: @escaping @Sendable () -> String = { DebianMirror.fallback }
     ) {
         self.extract = extract
         self.injectPreseed = injectPreseed
         self.generateAutounattend = generateAutounattend
         self.windowsDrivers = windowsDrivers
         self.makeBootDisk = makeBootDisk
+        self.pickDebianMirror = pickDebianMirror
     }
 
     public static let live = FirstBootDependencies(
@@ -135,7 +138,8 @@ public struct FirstBootDependencies: Sendable {
                 iso: iso, kernel: kernel, initrd: initrd, cmdline: cmdline,
                 at: bundleRoot.appendingPathComponent("installer-boot.cdr")
             )
-        }
+        },
+        pickDebianMirror: { DebianMirror.fastest() }
     )
 }
 
@@ -270,7 +274,8 @@ public func prepareFirstBoot(
         if isUbuntu && isFirstBoot && hasSeed {
             cmdlineParts.append("autoinstall")
         } else if isDebianFamily && isFirstBoot {
-            let preseedCfg = PreseedSeed.cfg(forOSVariant: bundle.manifest.osVariant)
+            let mirror = osVariantLower.contains("kali") ? DebianMirror.fallback : dependencies.pickDebianMirror()
+            let preseedCfg = PreseedSeed.cfg(forOSVariant: bundle.manifest.osVariant, mirror: mirror)
             do {
                 let patched = try dependencies.injectPreseed(
                     bundle.rootURL, extracted.initramfs, preseedCfg

@@ -38,7 +38,7 @@ public struct PreseedSeed: Sendable {
 
     public static let cmdlinePreseedFlags = "auto=true priority=critical preseed/file=/preseed.cfg"
 
-    public static func cfg(forOSVariant osVariant: String) -> String {
+    public static func cfg(forOSVariant osVariant: String, mirror debianMirror: String = DebianMirror.fallback) -> String {
         let variant = osVariant.lowercased()
         let pageSafeKernel = !(variant.contains("debian-12") || variant.contains("bookworm"))
         let extra = pageSafeKernel ? " linux-image-arm64-16k" : ""
@@ -63,7 +63,7 @@ public struct PreseedSeed: Sendable {
             """
         } else {
             mirror = """
-            d-i mirror/http/hostname string deb.debian.org
+            d-i mirror/http/hostname string \(debianMirror)
             d-i mirror/http/directory string /debian
             d-i mirror/http/proxy string
             """

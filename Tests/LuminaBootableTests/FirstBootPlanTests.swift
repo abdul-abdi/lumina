@@ -169,6 +169,24 @@ import Testing
         #expect(bundle.vmOptions(cdrom: iso, plan: plan).efi?.bootDisk == disk)
     }
 
+    @Test func debian_firstBoot_usesThePickedMirror() throws {
+        let bundle = try makeBundle(osFamily: .linux, osVariant: "debian-13")
+        let deps = FirstBootDependencies(
+            extract: { _, _ in
+                LinuxISOExtractor.Extracted(kernel: URL(fileURLWithPath: "/k"), initramfs: URL(fileURLWithPath: "/i"),
+                                            layoutName: "Debian arm64 netinst", cmdlineExtra: "")
+            },
+            injectPreseed: { _, _, cfg in
+                #expect(cfg.contains("d-i mirror/http/hostname string ftp.acc.umu.se"))
+                return URL(fileURLWithPath: "/p")
+            },
+            generateAutounattend: Self.unreachableDeps.generateAutounattend,
+            pickDebianMirror: { "ftp.acc.umu.se" }
+        )
+        _ = try prepareFirstBoot(bundle: bundle, attachedISO: URL(fileURLWithPath: "/iso"), captureSerial: false,
+                                 isFirstBoot: true, dependencies: deps)
+    }
+
     @Test func debian_firstBoot_bootDiskFailureFallsBackToLinuxDirect() throws {
         let bundle = try makeBundle(osFamily: .linux, osVariant: "debian-12")
         let deps = FirstBootDependencies(
