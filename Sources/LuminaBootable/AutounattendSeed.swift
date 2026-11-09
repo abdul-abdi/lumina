@@ -222,6 +222,11 @@ public struct AutounattendSeed: Sendable {
                   <CommandLine>cmd.exe /c for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\NetKVM\w11\ARM64\netkvm.inf for %i in (NetKVM viorng vioserial Balloon) do pnputil /add-driver %d:\%i\w11\ARM64\*.inf /install</CommandLine>
                   <Description>Install the virtio network, entropy, serial and balloon drivers</Description>
                 </SynchronousCommand>
+                <SynchronousCommand wcm:action="add">
+                  <Order>2</Order>
+                  <CommandLine>cmd.exe /c powercfg /change monitor-timeout-ac 0 &amp; powercfg /change standby-timeout-ac 0</CommandLine>
+                  <Description>Keep the VM display on and the VM awake</Description>
+                </SynchronousCommand>
               </FirstLogonCommands>
               <RegisteredOrganization>Lumina VM</RegisteredOrganization>
               <RegisteredOwner>\#(xName)</RegisteredOwner>

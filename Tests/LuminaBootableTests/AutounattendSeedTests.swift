@@ -86,6 +86,13 @@ import Testing
         #expect(modify == Array(1...modify.count))
     }
 
+    @Test func firstLogonKeepsTheDisplayOn() {
+        #expect(xml.contains("powercfg /change monitor-timeout-ac 0"))
+        #expect(xml.contains("powercfg /change standby-timeout-ac 0"))
+        #expect(orders(in: "FirstLogonCommands") == [1, 2])
+        #expect(throws: Never.self) { _ = try XMLDocument(xmlString: xml) }
+    }
+
     @Test func installTargetIsExplicitOnly() {
         #expect(xml.contains("<PartitionID>3</PartitionID>"))
         #expect(!xml.contains("InstallToAvailablePartition"))
