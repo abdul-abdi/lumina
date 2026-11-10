@@ -100,17 +100,19 @@ public enum CloudInitSeed {
               #!/bin/sh
               set -eu
               export DEBIAN_FRONTEND=noninteractive
-              retry() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -ge 5 ] && return 1; sleep 15; done; }
+              retry() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -ge 5 ] && return 1; sync; echo 3 > /proc/sys/vm/drop_caches; sleep 15; done; }
               mkdir -p /var/lib/lumina
-        \(mirrorStep)      if [ "$(getconf PAGESIZE)" != 16384 ] && [ ! -e /var/lib/lumina/16k-attempted ]; then
-                touch /var/lib/lumina/16k-attempted
+        \(mirrorStep)      tries=$(cat /var/lib/lumina/16k-tries 2>/dev/null || echo 0)
+              if [ "$(getconf PAGESIZE)" != 16384 ] && [ ! -e /var/lib/lumina/16k-installed ] && [ "$tries" -lt 3 ]; then
+                echo $((tries + 1)) > /var/lib/lumina/16k-tries
                 echo "Lumina: moving to the 16 KiB-page kernel, then powering off once."
                 retry apt-get update
-                retry apt-get install -y linux-image-arm64-16k
-                apt-get purge -y $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\\n' 'linux-image-*' | awk '$1 == "ii" && $2 !~ /16k/ {print $2}')
+                retry apt-get purge -y linux-image-arm64-16k+ $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\\n' 'linux-image-*' | awk '$1 == "ii" && $2 !~ /16k/ {print $2}')
+                touch /var/lib/lumina/16k-installed
                 systemctl poweroff
                 exit 0
               fi
+              if [ "$(getconf PAGESIZE)" != 16384 ]; then echo "Lumina: the 16 KiB-page kernel switch did not finish; staying on this kernel."; fi
               echo "Lumina: installing the desktop. This takes 10 to 20 minutes."
               retry apt-get update
               retry apt-get install -y \(image.packages.joined(separator: " "))
@@ -127,9 +129,8 @@ public enum CloudInitSeed {
               [Service]
               Type=oneshot
               ExecStart=/usr/local/sbin/lumina-desktop-setup
-              StandardOutput=tty
-              StandardError=tty
-              TTYPath=/dev/tty1
+              StandardOutput=journal+console
+              StandardError=journal+console
               [Install]
               WantedBy=multi-user.target
         runcmd:
