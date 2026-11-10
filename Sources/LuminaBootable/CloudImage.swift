@@ -126,9 +126,8 @@ public enum CloudInitSeed {
               Description=Lumina desktop setup
               Wants=network-online.target
               After=network-online.target
-              Before=getty@tty1.service
               [Service]
-              Type=oneshot
+              Type=exec
               ExecStart=/usr/local/sbin/lumina-desktop-setup
               StandardOutput=journal+console
               StandardError=journal+console

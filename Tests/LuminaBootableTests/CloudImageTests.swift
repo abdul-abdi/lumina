@@ -78,6 +78,7 @@ import Testing
         #expect(install.upperBound < installed.lowerBound)
         #expect(data.contains("[ \"$tries\" -lt 3 ]"))
         #expect(data.contains("StandardOutput=journal+console"))
+        #expect(data.contains("Type=exec"))
         #expect(data.contains("retry dpkg --configure -a\n"))
         #expect(data.contains("apt-get install -y task-gnome-desktop"))
         #expect(data.contains("http://ftp.acc.umu.se/debian"))
