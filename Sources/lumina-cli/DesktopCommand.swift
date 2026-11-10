@@ -530,6 +530,7 @@ private final class GuestStopSignal: NSObject, VZVirtualMachineDelegate, @unchec
     func fire() { continuation.yield() }
 
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: any Error) {
+        FileHandle.standardError.write(Data("→ the VM stopped with an error: \(error.localizedDescription)\n".utf8))
         continuation.yield()
     }
 }

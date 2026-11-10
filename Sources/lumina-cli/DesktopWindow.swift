@@ -24,7 +24,10 @@ enum DesktopWindow {
         window.makeKeyAndOrderFront(nil)
         if windows.isEmpty {
             app.setActivationPolicy(.regular)
-            DispatchQueue.main.async { app.run() }
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                MainActor.assumeIsolated { NSApplication.shared.run() }
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
         }
         windows.append(window)
     }
