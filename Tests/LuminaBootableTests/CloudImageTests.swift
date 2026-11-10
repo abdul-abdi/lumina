@@ -96,6 +96,9 @@ import Testing
         let network = try String(contentsOf: seed.appendingPathComponent("network-config"), encoding: .utf8)
         #expect(network.contains("name: \"e*\""))
         #expect(network.contains("dhcp4: true"))
+        let userData = try String(contentsOf: seed.appendingPathComponent("user-data"), encoding: .utf8)
+        #expect(userData.contains("path: /etc/systemd/network/90-lumina.network"))
+        #expect(userData.contains("DHCP=ipv4"))
     }
 
     @Test func kaliUserDataKeepsItsOwnMirror() throws {

@@ -105,6 +105,12 @@ public enum CloudInitSeed {
             passwd: "\(passwordHash)"
         ssh_pwauth: true
         write_files:
+          - path: /etc/systemd/network/90-lumina.network
+            content: |
+              [Match]
+              Name=e*
+              [Network]
+              DHCP=ipv4
           - path: /usr/local/sbin/lumina-desktop-setup
             permissions: '0755'
             content: |
