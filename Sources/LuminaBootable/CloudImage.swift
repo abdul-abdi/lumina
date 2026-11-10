@@ -102,6 +102,7 @@ public enum CloudInitSeed {
               export DEBIAN_FRONTEND=noninteractive
               retry() { n=0; until "$@"; do n=$((n + 1)); [ "$n" -ge 5 ] && return 1; sync; echo 3 > /proc/sys/vm/drop_caches; sleep 15; done; }
               mkdir -p /var/lib/lumina
+              retry dpkg --configure -a
         \(mirrorStep)      tries=$(cat /var/lib/lumina/16k-tries 2>/dev/null || echo 0)
               if [ "$(getconf PAGESIZE)" != 16384 ] && [ ! -e /var/lib/lumina/16k-installed ] && [ "$tries" -lt 3 ]; then
                 echo $((tries + 1)) > /var/lib/lumina/16k-tries
