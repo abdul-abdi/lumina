@@ -70,7 +70,18 @@ public enum CloudInitSeed {
             .write(to: seed.appendingPathComponent("user-data"))
         try Data("instance-id: lumina-\(UUID().uuidString.lowercased())\nlocal-hostname: lumina-vm\n".utf8)
             .write(to: seed.appendingPathComponent("meta-data"))
+        try Data(networkConfig.utf8).write(to: seed.appendingPathComponent("network-config"))
     }
+
+    static let networkConfig = """
+    version: 2
+    ethernets:
+      lumina:
+        match:
+          name: "e*"
+        dhcp4: true
+
+    """
 
     static func userData(image: CloudImage, mirror: String, user: String = "lumina", passwordHash: String) -> String {
         let useMirror = image.usesDebianMirror && mirror != DebianMirror.fallback

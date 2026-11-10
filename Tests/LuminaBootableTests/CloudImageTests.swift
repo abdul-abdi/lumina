@@ -86,6 +86,17 @@ import Testing
         #expect(!data.contains("\t"))
     }
 
+    @Test func seedTurnsOnDHCPForTheVMNic() throws {
+        let seed = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lumina-seed-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: seed) }
+        try CloudInitSeed.write(into: seed, image: try #require(CloudImage.forVariant("kali-rolling")), mirror: DebianMirror.fallback)
+        let names = try FileManager.default.contentsOfDirectory(atPath: seed.path).sorted()
+        #expect(names == ["meta-data", "network-config", "user-data"])
+        let network = try String(contentsOf: seed.appendingPathComponent("network-config"), encoding: .utf8)
+        #expect(network.contains("name: \"e*\""))
+        #expect(network.contains("dhcp4: true"))
+    }
+
     @Test func kaliUserDataKeepsItsOwnMirror() throws {
         let kali = try #require(CloudImage.forVariant("kali-rolling"))
         let data = CloudInitSeed.userData(image: kali, mirror: "ftp.acc.umu.se", passwordHash: "$6$s$h")
