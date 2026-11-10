@@ -2,11 +2,10 @@ import Foundation
 import Security
 
 public enum UbuntuAutoinstall {
-    public static func write(into seed: URL, user: String = "lumina", password: String = "lumina") throws {
+    public static func write(into seed: URL, account: VMAccount) throws {
         try FileManager.default.createDirectory(at: seed, withIntermediateDirectories: true)
-        var saltBytes = [UInt8](repeating: 0, count: 12)
-        _ = SecRandomCopyBytes(kSecRandomDefault, saltBytes.count, &saltBytes)
-        let hash = OmarchySeed.sha512Crypt(password, salt: String(saltBytes.map { OmarchySeed.cryptAlphabet[Int($0) % 64] }))
+        let user = account.user
+        let hash = account.passwordHash()
         let userData = """
         #cloud-config
         autoinstall:
@@ -26,6 +25,8 @@ public enum UbuntuAutoinstall {
               name: direct
           packages:
             - ubuntu-desktop-minimal
+          late-commands:
+            - curtin in-target -- sh -c 'printf "[daemon]\\nAutomaticLoginEnable=true\\nAutomaticLogin=\(user)\\n" > /etc/gdm3/custom.conf'
           shutdown: poweroff
 
         """

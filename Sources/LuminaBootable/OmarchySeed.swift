@@ -11,32 +11,15 @@ public enum OmarchySeed {
         "lumina-\(bundle.manifest.name)"
     }
 
-    public static func password(for bundle: VMBundle) -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: keychainService(for: bundle),
-            kSecReturnData as String: true,
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    public static func write(into bundle: VMBundle, user: String = NSUserName()) throws {
+    public static func write(into bundle: VMBundle, account: VMAccount? = nil) throws {
         let seed = bundle.seedDirectory
         let sshDir = bundle.rootURL.appendingPathComponent("ssh")
         try FileManager.default.createDirectory(at: seed, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: sshDir, withIntermediateDirectories: true)
 
-        var bytes = [UInt8](repeating: 0, count: 18)
-        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
-            throw Error(description: "could not generate a password")
-        }
-        let password = Data(bytes).base64EncodedString()
-        try storePassword(password, account: user, service: keychainService(for: bundle))
-        var saltBytes = [UInt8](repeating: 0, count: 12)
-        _ = SecRandomCopyBytes(kSecRandomDefault, saltBytes.count, &saltBytes)
-        let hash = sha512Crypt(password, salt: String(saltBytes.map { cryptAlphabet[Int($0) % 64] }))
+        let account = try account ?? VMAccount.shared()
+        let user = account.user
+        let hash = account.passwordHash()
 
         let key = sshDir.appendingPathComponent("id_ed25519")
         try? FileManager.default.removeItem(at: key)
@@ -171,18 +154,6 @@ public enum OmarchySeed {
         }
         emit(Int(c[63]), 2)
         return "$6$\(String(decoding: s, as: UTF8.self))$\(encoded)"
-    }
-
-    private static func storePassword(_ password: String, account: String, service: String) throws {
-        let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        SecItemDelete(match as CFDictionary)
-        var item = match
-        item[kSecAttrAccount as String] = account
-        item[kSecValueData as String] = Data(password.utf8)
-        let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw Error(description: "could not save the VM password to the Keychain (OSStatus \(status))")
-        }
     }
 
     private static func run(_ tool: String, _ arguments: [String], input: String? = nil) throws -> String {

@@ -24,20 +24,23 @@ import Foundation
 public struct AutounattendSeed: Sendable {
     public let bundleRootURL: URL
     public let username: String
+    public let password: String
     public let hostname: String
     public let xml: String
 
     public init(
         bundleRootURL: URL,
         username: String = "lumina",
+        password: String = "lumina",
         hostname: String = "lumina-vm",
         language: String = "en-US",
         xml: String? = nil
     ) {
         self.bundleRootURL = bundleRootURL
         self.username = username
+        self.password = password
         self.hostname = hostname
-        self.xml = xml ?? AutounattendSeed.defaultXML(username: username, hostname: hostname, language: language)
+        self.xml = xml ?? AutounattendSeed.defaultXML(username: username, password: password, hostname: hostname, language: language)
     }
 
     /// `BypassNRO` is the magic OOBE step that lets us skip the
@@ -53,13 +56,14 @@ public struct AutounattendSeed: Sendable {
         return "\(match.1.lowercased())-\(match.2)"
     }
 
-    public static func defaultXML(username: String, hostname: String, language: String = "en-US") -> String {
+    public static func defaultXML(username: String, password: String = "lumina", hostname: String, language: String = "en-US") -> String {
         // Use the Pro Volume License key — accepts unattended install
         // and skips product-key prompts. Same key Microsoft documents in
         // their Volume Activation guide; functionally a "deferred
         // activation" placeholder, not a license.
         let proVLKey = "W269N-WFGWX-YVC9B-4J6C9-T83GX"
         let xName = xmlEscape(username)
+        let xPassword = xmlEscape(password)
         let xHost = xmlEscape(hostname)
         return #"""
         <?xml version="1.0" encoding="utf-8"?>
@@ -201,7 +205,7 @@ public struct AutounattendSeed: Sendable {
                     <DisplayName>\#(xName)</DisplayName>
                     <Group>Administrators</Group>
                     <Password>
-                      <Value>\#(xName)</Value>
+                      <Value>\#(xPassword)</Value>
                       <PlainText>true</PlainText>
                     </Password>
                   </LocalAccount>
@@ -210,9 +214,9 @@ public struct AutounattendSeed: Sendable {
               <AutoLogon>
                 <Username>\#(xName)</Username>
                 <Enabled>true</Enabled>
-                <LogonCount>1</LogonCount>
+                <LogonCount>9999999</LogonCount>
                 <Password>
-                  <Value>\#(xName)</Value>
+                  <Value>\#(xPassword)</Value>
                   <PlainText>true</PlainText>
                 </Password>
               </AutoLogon>

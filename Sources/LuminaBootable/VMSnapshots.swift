@@ -76,10 +76,8 @@ extension VMBundle {
 extension VMBundle {
     public var signIn: (user: String, password: String?)? {
         let variant = manifest.osVariant.lowercased()
-        if variant == "omarchy" { return (NSUserName(), OmarchySeed.password(for: self)) }
-        if manifest.osFamily == .windows || variant.hasPrefix("debian") || variant.hasPrefix("kali") || variant.hasPrefix("ubuntu") {
-            return ("lumina", "lumina")
-        }
-        return nil
+        guard variant == "omarchy" || manifest.osFamily == .windows || variant.hasPrefix("debian")
+            || variant.hasPrefix("kali") || variant.hasPrefix("ubuntu") else { return nil }
+        return (VMAccount.username(), VMAccount.saved?.password)
     }
 }

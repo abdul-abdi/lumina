@@ -99,6 +99,7 @@ public struct FirstBootDependencies: Sendable {
     public var windowsDrivers: @Sendable () -> URL?
     public var makeBootDisk: BootDiskMaker?
     public var pickDebianMirror: @Sendable () -> String
+    public var account: @Sendable () throws -> VMAccount
 
     public init(
         extract: @escaping Extractor,
@@ -106,7 +107,8 @@ public struct FirstBootDependencies: Sendable {
         generateAutounattend: @escaping Autounattender,
         windowsDrivers: @escaping @Sendable () -> URL? = { nil },
         makeBootDisk: BootDiskMaker? = nil,
-        pickDebianMirror: @escaping @Sendable () -> String = { DebianMirror.fallback }
+        pickDebianMirror: @escaping @Sendable () -> String = { DebianMirror.fallback },
+        account: @escaping @Sendable () throws -> VMAccount = { VMAccount(user: "lumina", password: "lumina") }
     ) {
         self.extract = extract
         self.injectPreseed = injectPreseed
@@ -114,6 +116,7 @@ public struct FirstBootDependencies: Sendable {
         self.windowsDrivers = windowsDrivers
         self.makeBootDisk = makeBootDisk
         self.pickDebianMirror = pickDebianMirror
+        self.account = account
     }
 
     public static let live = FirstBootDependencies(
@@ -131,7 +134,10 @@ public struct FirstBootDependencies: Sendable {
             let iso = (try? String(contentsOf: bundleRoot.appendingPathComponent("pending-iso.path"), encoding: .utf8))
                 .map { URL(fileURLWithPath: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             let language = iso.flatMap(AutounattendSeed.language(ofISO:)) ?? "en-US"
-            return try AutounattendSeed(bundleRootURL: bundleRoot, language: language).generate()
+            let account = try VMAccount.shared()
+            return try AutounattendSeed(
+                bundleRootURL: bundleRoot, username: account.user, password: account.password, language: language
+            ).generate()
         },
         windowsDrivers: { WindowsDrivers.cachedISO },
         makeBootDisk: { bundleRoot, iso, kernel, initrd, cmdline in
@@ -140,7 +146,8 @@ public struct FirstBootDependencies: Sendable {
                 at: bundleRoot.appendingPathComponent("installer-boot.cdr")
             )
         },
-        pickDebianMirror: { DebianMirror.fastest() }
+        pickDebianMirror: { DebianMirror.fastest() },
+        account: { try VMAccount.shared() }
     )
 }
 
@@ -168,7 +175,7 @@ public func prepareFirstBoot(
     let isWindowsFirstBoot = bundle.manifest.osFamily == .windows && isFirstBoot
     let isUbuntu = osVariantLower.contains("ubuntu")
     if isUbuntu, isFirstBoot, !FileManager.default.fileExists(atPath: bundle.seedDirectory.path) {
-        try? UbuntuAutoinstall.write(into: bundle.seedDirectory)
+        try? UbuntuAutoinstall.write(into: bundle.seedDirectory, account: dependencies.account())
     }
     let hasSeed = isFirstBoot
         && FileManager.default.fileExists(atPath: bundle.seedDirectory.path)
@@ -193,7 +200,7 @@ public func prepareFirstBoot(
     if usesCloudImage, let image = CloudImage.forVariant(bundle.manifest.osVariant) {
         do {
             let mirror = image.usesDebianMirror ? dependencies.pickDebianMirror() : DebianMirror.fallback
-            try CloudInitSeed.write(into: bundle.seedDirectory, image: image, mirror: mirror)
+            try CloudInitSeed.write(into: bundle.seedDirectory, image: image, mirror: mirror, account: dependencies.account())
             let iso = try SeedISO.make(
                 directory: bundle.seedDirectory,
                 volumeName: "cidata",

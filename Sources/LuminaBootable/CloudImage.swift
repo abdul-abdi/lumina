@@ -61,12 +61,9 @@ public struct CloudImage: Sendable, Equatable {
 }
 
 public enum CloudInitSeed {
-    public static func write(into seed: URL, image: CloudImage, mirror: String, user: String = "lumina", password: String = "lumina") throws {
+    public static func write(into seed: URL, image: CloudImage, mirror: String, account: VMAccount) throws {
         try FileManager.default.createDirectory(at: seed, withIntermediateDirectories: true)
-        var saltBytes = [UInt8](repeating: 0, count: 12)
-        _ = SecRandomCopyBytes(kSecRandomDefault, saltBytes.count, &saltBytes)
-        let hash = OmarchySeed.sha512Crypt(password, salt: String(saltBytes.map { OmarchySeed.cryptAlphabet[Int($0) % 64] }))
-        try Data(userData(image: image, mirror: mirror, user: user, passwordHash: hash).utf8)
+        try Data(userData(image: image, mirror: mirror, user: account.user, passwordHash: account.passwordHash()).utf8)
             .write(to: seed.appendingPathComponent("user-data"))
         try Data("instance-id: lumina-\(UUID().uuidString.lowercased())\nlocal-hostname: lumina-vm\n".utf8)
             .write(to: seed.appendingPathComponent("meta-data"))
@@ -135,6 +132,8 @@ public enum CloudInitSeed {
               retry apt-get update
               retry apt-get install -y \(image.packages.joined(separator: " "))
               if command -v NetworkManager >/dev/null; then rm -f /etc/systemd/network/90-lumina.network /etc/netplan/50-cloud-init.yaml; fi
+              if [ -d /etc/gdm3 ]; then printf '[daemon]\\nAutomaticLoginEnable=true\\nAutomaticLogin=\(user)\\n' > /etc/gdm3/daemon.conf; fi
+              if [ -d /etc/lightdm ]; then mkdir -p /etc/lightdm/lightdm.conf.d && printf '[Seat:*]\\nautologin-user=\(user)\\nautologin-user-timeout=0\\n' > /etc/lightdm/lightdm.conf.d/50-lumina-autologin.conf; fi
               systemctl disable lumina-desktop-setup.service
               systemctl set-default graphical.target
               systemctl --no-block start graphical.target

@@ -59,6 +59,16 @@ import Testing
     }
 }
 
+@Suite struct AutounattendAccountTests {
+    @Test func usesTheSharedAccountAndStaysSignedIn() {
+        let xml = AutounattendSeed.defaultXML(username: "ada", password: "s3cr<t", hostname: "vm")
+        #expect(xml.contains("<Name>ada</Name>"))
+        #expect(xml.contains("<Value>s3cr&lt;t</Value>"))
+        #expect(!xml.contains("<Value>ada</Value>"))
+        #expect(xml.contains("<LogonCount>9999999</LogonCount>"))
+    }
+}
+
 @Suite struct AutounattendLanguageTests {
     @Test func readsTheLanguageFromTheVolumeLabel() throws {
         let iso = FileManager.default.temporaryDirectory.appendingPathComponent("win-\(UUID().uuidString).iso")

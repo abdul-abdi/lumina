@@ -92,7 +92,7 @@ import Testing
     @Test func seedTurnsOnDHCPForTheVMNic() throws {
         let seed = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("lumina-seed-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: seed) }
-        try CloudInitSeed.write(into: seed, image: try #require(CloudImage.forVariant("kali-rolling")), mirror: DebianMirror.fallback)
+        try CloudInitSeed.write(into: seed, image: try #require(CloudImage.forVariant("kali-rolling")), mirror: DebianMirror.fallback, account: VMAccount(user: "ada", password: "pw"))
         let names = try FileManager.default.contentsOfDirectory(atPath: seed.path).sorted()
         #expect(names == ["meta-data", "network-config", "user-data"])
         let network = try String(contentsOf: seed.appendingPathComponent("network-config"), encoding: .utf8)
@@ -101,6 +101,18 @@ import Testing
         let userData = try String(contentsOf: seed.appendingPathComponent("user-data"), encoding: .utf8)
         #expect(userData.contains("path: /etc/systemd/network/90-lumina.network"))
         #expect(userData.contains("DHCP=ipv4"))
+        #expect(userData.contains("- name: ada"))
+        #expect(!userData.contains("passwd: \"pw\""))
+    }
+
+    @Test func desktopSignsInAutomatically() throws {
+        let debian = try #require(CloudImage.forVariant("debian-13"))
+        let data = CloudInitSeed.userData(image: debian, mirror: DebianMirror.fallback, user: "ada", passwordHash: "$6$s$h")
+        #expect(data.contains("AutomaticLoginEnable=true\\nAutomaticLogin=ada"))
+        #expect(data.contains("autologin-user=ada"))
+        let install = try #require(data.range(of: "apt-get install -y task-gnome-desktop"))
+        let autologin = try #require(data.range(of: "/etc/gdm3/daemon.conf"))
+        #expect(install.upperBound < autologin.lowerBound)
     }
 
     @Test func kaliUserDataKeepsItsOwnMirror() throws {
