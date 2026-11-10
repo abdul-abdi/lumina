@@ -119,7 +119,7 @@ public enum CloudInitSeed {
               retry apt-get install -y \(image.packages.joined(separator: " "))
               systemctl disable lumina-desktop-setup.service
               systemctl set-default graphical.target
-              systemctl --no-block isolate graphical.target
+              systemctl --no-block start graphical.target
           - path: /etc/systemd/system/lumina-desktop-setup.service
             content: |
               [Unit]
