@@ -134,6 +134,7 @@ public enum CloudInitSeed {
               echo "Lumina: installing the desktop. This takes 10 to 20 minutes."
               retry apt-get update
               retry apt-get install -y \(image.packages.joined(separator: " "))
+              if command -v NetworkManager >/dev/null; then rm -f /etc/systemd/network/90-lumina.network /etc/netplan/50-cloud-init.yaml; fi
               systemctl disable lumina-desktop-setup.service
               systemctl set-default graphical.target
               systemctl --no-block start graphical.target
