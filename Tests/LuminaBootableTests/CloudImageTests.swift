@@ -76,6 +76,7 @@ import Testing
         let install = try #require(data.range(of: "apt-get purge -y linux-image-arm64-16k+ "))
         let installed = try #require(data.range(of: "touch /var/lib/lumina/16k-installed"))
         #expect(install.upperBound < installed.lowerBound)
+        #expect(data.contains("/^linux-(image|binary|modules)-/"))
         #expect(data.contains("[ \"$tries\" -lt 3 ]"))
         #expect(data.contains("StandardOutput=journal+console"))
         #expect(data.contains("Type=exec"))

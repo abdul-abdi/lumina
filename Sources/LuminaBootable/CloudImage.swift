@@ -119,7 +119,7 @@ public enum CloudInitSeed {
                 echo $((tries + 1)) > /var/lib/lumina/16k-tries
                 echo "Lumina: moving to the 16 KiB-page kernel, then powering off once."
                 retry apt-get update
-                retry apt-get purge -y linux-image-arm64-16k+ $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\\n' 'linux-image-*' | awk '$1 == "ii" && $2 !~ /16k/ {print $2}')
+                retry apt-get purge -y linux-image-arm64-16k+ $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\\n' | awk '$1 == "ii" && $2 ~ /^linux-(image|binary|modules)-/ && $2 !~ /16k/ {print $2}')
                 touch /var/lib/lumina/16k-installed
                 systemctl poweroff
                 exit 0
