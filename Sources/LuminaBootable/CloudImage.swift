@@ -9,13 +9,18 @@ public struct CloudImage: Sendable, Equatable {
         case qcow2
     }
 
+    public enum Kernel16K: Sendable, Equatable {
+        case distro
+        case debianChannel
+    }
+
     public let url: URL
     public let sha256: String?
     public let sha512: String?
     public let packages: [String]
     public let usesDebianMirror: Bool
     public var disk = DiskFormat.archive(member: "disk.raw")
-    public var kernel16k = true
+    public var kernel16k = Kernel16K.distro
 
     public static func forVariant(_ variant: String) -> CloudImage? {
         switch variant {
@@ -43,7 +48,7 @@ public struct CloudImage: Sendable, Equatable {
                 packages: ["ubuntu-desktop-minimal"],
                 usesDebianMirror: false,
                 disk: .qcow2,
-                kernel16k: false
+                kernel16k: .debianChannel
             )
         default:
             return nil
@@ -107,13 +112,21 @@ public enum CloudInitSeed {
 
             """
             : ""
-        let switchStep = image.kernel16k
+        let debianChannel = image.kernel16k == .debianChannel
             ? """
+                    retry apt-get update
+                    retry apt-get install -y debian-archive-keyring
+                    printf 'Types: deb\\nURIs: http://deb.debian.org/debian\\nSuites: trixie trixie-updates\\nComponents: main\\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\\n\\nTypes: deb\\nURIs: http://deb.debian.org/debian-security\\nSuites: trixie-security\\nComponents: main\\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\\n' > /etc/apt/sources.list.d/lumina-16k-kernel.sources
+                    printf 'Package: *\\nPin: origin deb.debian.org\\nPin-Priority: 1\\n\\nPackage: linux-image-arm64-16k linux-image-*-arm64-16k\\nPin: origin deb.debian.org\\nPin-Priority: 990\\n' > /etc/apt/preferences.d/lumina-16k-kernel
+
+            """
+            : ""
+        let switchStep = """
                   tries=$(cat /var/lib/lumina/16k-tries 2>/dev/null || echo 0)
                   if [ "$(getconf PAGESIZE)" != 16384 ] && [ ! -e /var/lib/lumina/16k-installed ] && [ "$tries" -lt 3 ]; then
                     echo $((tries + 1)) > /var/lib/lumina/16k-tries
                     echo "Lumina: moving to the 16 KiB-page kernel, then powering off once."
-                    retry apt-get update
+            \(debianChannel)        retry apt-get update
                     retry apt-get purge -y linux-image-arm64-16k+ $(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\\n' | awk '$1 == "ii" && $2 ~ /^linux-(image|binary|modules)-/ && $2 !~ /16k/ {print $2}')
                     touch /var/lib/lumina/16k-installed
                     systemctl poweroff
@@ -122,7 +135,6 @@ public enum CloudInitSeed {
                   if [ "$(getconf PAGESIZE)" != 16384 ]; then echo "Lumina: the 16 KiB-page kernel switch did not finish; staying on this kernel."; fi
 
             """
-            : ""
         return """
         #cloud-config
         hostname: lumina-vm

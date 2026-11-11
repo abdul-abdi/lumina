@@ -47,8 +47,8 @@ import Testing
         #expect(ubuntu.url.host == "cloud-images.ubuntu.com")
         #expect(ubuntu.sha256?.count == 64)
         #expect(ubuntu.disk == .qcow2)
-        #expect(!ubuntu.kernel16k)
-        #expect(debian.kernel16k && kali.kernel16k)
+        #expect(ubuntu.kernel16k == .debianChannel)
+        #expect(debian.kernel16k == .distro && kali.kernel16k == .distro)
     }
 
     @Test func installReplacesTheBlankDiskAndKeepsTheBundleSize() throws {
@@ -110,6 +110,13 @@ import Testing
         #expect(!userData.contains("passwd: \"pw\""))
     }
 
+    @Test func debianUsesItsOwn16KKernelWithoutAnExtraChannel() throws {
+        let debian = try #require(CloudImage.forVariant("debian-13"))
+        let data = CloudInitSeed.userData(image: debian, mirror: DebianMirror.fallback, user: "ada", passwordHash: "$6$s$h")
+        #expect(data.contains("apt-get purge -y linux-image-arm64-16k+ "))
+        #expect(!data.contains("lumina-16k-kernel.sources"))
+    }
+
     @Test func desktopSignsInAutomatically() throws {
         let debian = try #require(CloudImage.forVariant("debian-13"))
         let data = CloudInitSeed.userData(image: debian, mirror: DebianMirror.fallback, user: "ada", passwordHash: "$6$s$h")
@@ -120,11 +127,16 @@ import Testing
         #expect(install.upperBound < autologin.lowerBound)
     }
 
-    @Test func ubuntuSkipsThe16KStepAndUsesItsOwnGDMConfig() throws {
+    @Test func ubuntuGetsDebians16KKernelChannelPinnedToTheKernelOnly() throws {
         let ubuntu = try #require(CloudImage.forVariant("ubuntu-26.04"))
         let data = CloudInitSeed.userData(image: ubuntu, mirror: DebianMirror.fallback, user: "ada", passwordHash: "$6$s$h")
-        #expect(!data.contains("linux-image-arm64-16k"))
-        #expect(!data.contains("systemctl poweroff"))
+        let keyring = try #require(data.range(of: "retry apt-get install -y debian-archive-keyring"))
+        let switchTo16K = try #require(data.range(of: "apt-get purge -y linux-image-arm64-16k+ "))
+        #expect(keyring.upperBound < switchTo16K.lowerBound)
+        #expect(data.contains("/etc/apt/sources.list.d/lumina-16k-kernel.sources"))
+        #expect(data.contains("Pin: origin deb.debian.org\\nPin-Priority: 1\\n"))
+        #expect(data.contains("Package: linux-image-arm64-16k linux-image-*-arm64-16k"))
+        #expect(data.contains("systemctl poweroff"))
         #expect(data.contains("apt-get install -y ubuntu-desktop-minimal"))
         #expect(data.contains("if [ -f /etc/gdm3/custom.conf ]; then gdm=/etc/gdm3/custom.conf; fi"))
         #expect(data.contains("enable-animations=false"))
