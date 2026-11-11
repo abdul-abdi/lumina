@@ -349,6 +349,17 @@ enum DesktopRunner {
         for event in plan.events {
             FileHandle.standardError.write(Data(formatFirstBootEvent(event).utf8))
         }
+        if let seed = plan.cloudSeed, QEMUKernelSwitch.isAvailable {
+            FileHandle.standardError.write(Data("Switching \(bundle.manifest.name) to its 16 KiB-page kernel in QEMU (about a minute)…\n".utf8))
+            let switching = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated], reason: "Installing \(bundle.manifest.name)")
+            defer { ProcessInfo.processInfo.endActivity(switching) }
+            try await QEMUKernelSwitch.run(bundle: bundle, seed: seed)
+            try bundle.recordBoot()
+            return try await boot(
+                bundle, cdrom: nil, graphics: graphics, rosetta: rosetta, captureSerial: false,
+                serialFile: serialFile, timeout: timeout, banner: banner
+            )
+        }
         let installing = bundle.manifest.lastBootedAt == nil
             ? ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated], reason: "Installing \(bundle.manifest.name)")
             : nil

@@ -232,7 +232,7 @@ public final class LuminaDesktopSession: Identifiable {
         // no attached ISO) lands as a `.crashed` so the user sees a
         // failure card rather than the VM booting into the standard EFI
         // path with no preseed and the Retry-network-autoconfig dance.
-        let firstBootPlan: FirstBootPlan
+        var firstBootPlan: FirstBootPlan
         do {
             firstBootPlan = try prepareFirstBoot(
                 bundle: mutableBundle,
@@ -251,6 +251,36 @@ public final class LuminaDesktopSession: Identifiable {
             return
         }
         appendFirstBootLog(events: firstBootPlan.events, to: mutableBundle.logsDirectory)
+        if let seed = firstBootPlan.cloudSeed, QEMUKernelSwitch.isAvailable {
+            let label = "Switching to the 16 KiB-page kernel"
+            installProgress = (label, 0)
+            let ticker = Task { [weak self] in
+                let started = ContinuousClock.now
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    let elapsed = Double((ContinuousClock.now - started).components.seconds)
+                    self?.installProgress = (label, min(elapsed / 90, 0.95))
+                }
+            }
+            do {
+                try await QEMUKernelSwitch.run(bundle: mutableBundle, seed: seed)
+                try mutableBundle.recordBoot()
+                firstBootPlan = try prepareFirstBoot(bundle: mutableBundle, attachedISO: nil, captureSerial: false, isFirstBoot: false)
+                ticker.cancel()
+                installProgress = nil
+            } catch {
+                ticker.cancel()
+                installProgress = nil
+                applyAtomic(SessionSnapshot(
+                    status: .crashed(reason: "16 KiB kernel switch: \(error)"),
+                    lastError: "16 KiB kernel switch: \(error)",
+                    bootDuration: bootDuration,
+                    serialDigest: serialDigest,
+                    bootPhases: BootPhases()
+                ))
+                return
+            }
+        }
         restartAfterInstall = firstBootPlan.bootDisk != nil || firstBootPlan.cloudSeed != nil
 
         var opts = mutableBundle.vmOptions(cdrom: cdromURL, plan: firstBootPlan)
