@@ -65,13 +65,13 @@ public enum DesktopOSCatalog {
 
     public static let all: [DesktopOSEntry] = [
         DesktopOSEntry(
-            id: "ubuntu-24.04",
-            displayName: "Ubuntu 24.04 LTS (Server, ARM64)",
+            id: "ubuntu-26.04",
+            displayName: "Ubuntu 26.04.1 LTS (ARM64)",
             family: .linux,
-            isoURL: URL(string: "https://cdimage.ubuntu.com/releases/noble/release/ubuntu-24.04.5-live-server-arm64.iso")!,
-            sha256: "f12484464c7d4d73e2167e0a7dbda1e669f8fae9bcf778dc0944937034b320cb",
-            isoSizeBytes: 3_825_512_448,
-            recommendedMemoryBytes: 4 * 1024 * 1024 * 1024,
+            isoURL: URL(string: "https://cdimage.ubuntu.com/releases/resolute/release/ubuntu-26.04.1-live-server-arm64.iso")!,
+            sha256: "af78753c94b924c85c4964c670692a853f7c80299a4064e317edad95462e3168",
+            isoSizeBytes: 3_076_861_952,
+            recommendedMemoryBytes: 6 * 1024 * 1024 * 1024,
             recommendedCPUs: 4,
             recommendedDiskBytes: 32 * 1024 * 1024 * 1024
         ),

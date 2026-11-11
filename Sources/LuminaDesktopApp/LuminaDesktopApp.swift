@@ -130,7 +130,7 @@ struct MenuBarContent: View {
         Button("New VM…") {
             NSApp.activate(ignoringOtherApps: true)
             openWindow(id: "library")
-            coordinator.openWizard(preselecting: "ubuntu-24.04")
+            coordinator.openWizard(preselecting: "ubuntu-26.04")
         }
         .keyboardShortcut("n", modifiers: .command)
 
@@ -204,13 +204,13 @@ struct LuminaCommands: Commands {
 
         CommandGroup(replacing: .newItem) {
             Button("New VM…") {
-                coordinator.openWizard(preselecting: "ubuntu-24.04")
+                coordinator.openWizard(preselecting: "ubuntu-26.04")
             }
             .keyboardShortcut("n", modifiers: .command)
 
             Menu("New VM from OS") {
                 Button("Omarchy") { openWizard(tile: "omarchy") }
-                Button("Ubuntu 24.04 LTS") { openWizard(tile: "ubuntu-24.04") }
+                Button("Ubuntu 26.04 LTS") { openWizard(tile: "ubuntu-26.04") }
                     .keyboardShortcut("u", modifiers: [.command, .shift])
                 Button("Kali (rolling)") { openWizard(tile: "kali-rolling") }
                 Button("Fedora Workstation 42") { openWizard(tile: "fedora-42") }

@@ -201,7 +201,7 @@ public struct NewVMWizard: View {
                         .tint(LuminaTheme.accent)
                         Text(byoFile == nil
                              ? "Pick \"Windows 11 (multi-edition ISO for Arm64)\". Lumina spots the ISO in Downloads as soon as it finishes."
-                             : "Found \(byoFile!.lastPathComponent). Windows installs unattended and signs in as lumina / lumina.")
+                             : "Found \(byoFile!.lastPathComponent). Windows installs unattended and signs you in automatically.")
                             .font(.system(size: 12))
                             .foregroundStyle(byoFile == nil ? LuminaTheme.inkDim : LuminaTheme.ok)
                         isoPicker

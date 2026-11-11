@@ -43,7 +43,12 @@ import Testing
         #expect(kali.sha256?.count == 64)
         #expect(kali.packages == ["kali-desktop-xfce"])
         #expect(CloudImage.forVariant("fedora-42") == nil)
-        #expect(CloudImage.forVariant("ubuntu-24.04") == nil)
+        let ubuntu = try #require(CloudImage.forVariant("ubuntu-26.04"))
+        #expect(ubuntu.url.host == "cloud-images.ubuntu.com")
+        #expect(ubuntu.sha256?.count == 64)
+        #expect(ubuntu.disk == .qcow2)
+        #expect(!ubuntu.kernel16k)
+        #expect(debian.kernel16k && kali.kernel16k)
     }
 
     @Test func installReplacesTheBlankDiskAndKeepsTheBundleSize() throws {
@@ -113,6 +118,50 @@ import Testing
         let install = try #require(data.range(of: "apt-get install -y task-gnome-desktop"))
         let autologin = try #require(data.range(of: "/etc/gdm3/daemon.conf"))
         #expect(install.upperBound < autologin.lowerBound)
+    }
+
+    @Test func ubuntuSkipsThe16KStepAndUsesItsOwnGDMConfig() throws {
+        let ubuntu = try #require(CloudImage.forVariant("ubuntu-26.04"))
+        let data = CloudInitSeed.userData(image: ubuntu, mirror: DebianMirror.fallback, user: "ada", passwordHash: "$6$s$h")
+        #expect(!data.contains("linux-image-arm64-16k"))
+        #expect(!data.contains("systemctl poweroff"))
+        #expect(data.contains("apt-get install -y ubuntu-desktop-minimal"))
+        #expect(data.contains("if [ -f /etc/gdm3/custom.conf ]; then gdm=/etc/gdm3/custom.conf; fi"))
+        #expect(data.contains("enable-animations=false"))
+        #expect(data.contains("/home/ada/.config/gnome-initial-setup-done"))
+    }
+
+    @Test func installUsesTheImagesOwnDiskFile() throws {
+        var bundle = try makeBundle(variant: "ubuntu-26.04", diskBytes: 8 << 20)
+        let staging = bundle.rootURL.appendingPathComponent("staging-ubuntu")
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        var raw = Data(count: 4 << 20)
+        raw.replaceSubrange(0..<4, with: Data("UBNT".utf8))
+        try raw.write(to: staging.appendingPathComponent("resolute-server-cloudimg-arm64.img"))
+        let archive = bundle.rootURL.appendingPathComponent("ubuntu.tar.gz")
+        let tar = Process()
+        tar.executableURL = URL(fileURLWithPath: "/usr/bin/bsdtar")
+        tar.arguments = ["-czf", archive.path, "-C", staging.path, "resolute-server-cloudimg-arm64.img"]
+        try tar.run()
+        tar.waitUntilExit()
+        try bundle.installCloudImage(archive: archive, format: .archive(member: "resolute-server-cloudimg-arm64.img"))
+        let head = try FileHandle(forReadingFrom: bundle.primaryDiskURL).read(upToCount: 4)
+        #expect(head == Data("UBNT".utf8))
+    }
+
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/opt/homebrew/bin/qemu-img")))
+    func installConvertsQcow2Disks() throws {
+        var bundle = try makeBundle(variant: "ubuntu-26.04", diskBytes: 64 << 20)
+        let qcow = bundle.rootURL.appendingPathComponent("disk.qcow2")
+        let make = Process()
+        make.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/qemu-img")
+        make.arguments = ["create", "-q", "-f", "qcow2", qcow.path, "32M"]
+        try make.run()
+        make.waitUntilExit()
+        try bundle.installCloudImage(archive: qcow, format: .qcow2)
+        let attrs = try FileManager.default.attributesOfItem(atPath: bundle.primaryDiskURL.path)
+        #expect((attrs[.size] as? UInt64) == 64 << 20)
+        #expect(bundle.usesCloudImage)
     }
 
     @Test func kaliUserDataKeepsItsOwnMirror() throws {

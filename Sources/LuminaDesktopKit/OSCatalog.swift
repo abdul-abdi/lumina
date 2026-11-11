@@ -30,17 +30,17 @@ public enum OSCatalog {
             constraint: "First boot installs Omarchy (10-15 min)",
             acquisition: .omarchy
         ),
-        tile(for: "ubuntu-24.04", name: "Ubuntu 24.04", glyph: "circle.hexagongrid.fill",
-             desc: "Stable LTS release. Installs unattended with the minimal GNOME desktop; sign in as lumina / lumina.",
+        tile(for: "ubuntu-26.04", name: "Ubuntu 26.04", glyph: "circle.hexagongrid.fill",
+             desc: "Stable LTS release. Installs unattended with the GNOME desktop and signs you in automatically.",
              constraint: "First boot installs Ubuntu (20-30 min)"),
         tile(for: "kali-rolling", name: "Kali Linux", glyph: "shield.lefthalf.filled",
-             desc: "Penetration-testing distribution, rolling release. Installs unattended with Xfce; sign in as lumina / lumina.",
+             desc: "Penetration-testing distribution, rolling release. Installs unattended with Xfce and signs you in automatically.",
              constraint: "First boot installs Kali (20-30 min)"),
         tile(for: "fedora-42", name: "Fedora 42", glyph: "circle.grid.cross.fill",
              desc: "Bleeding-edge GNOME from Red Hat. Boots straight into the live desktop.",
              constraint: "Live session, install from the desktop"),
         tile(for: "debian-13", name: "Debian 13", glyph: "leaf.fill",
-             desc: "Conservative and dependable. Installs unattended with GNOME; sign in as lumina / lumina.",
+             desc: "Conservative and dependable. Installs unattended with GNOME and signs you in automatically.",
              constraint: "First boot installs Debian (20-30 min)"),
 
         OSWizardTile(

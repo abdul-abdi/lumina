@@ -174,7 +174,7 @@ public func prepareFirstBoot(
     let needsLinuxDirect = captureSerial || (isDebianFamily && isFirstBoot && !usesCloudImage)
     let isWindowsFirstBoot = bundle.manifest.osFamily == .windows && isFirstBoot
     let isUbuntu = osVariantLower.contains("ubuntu")
-    if isUbuntu, isFirstBoot, !FileManager.default.fileExists(atPath: bundle.seedDirectory.path) {
+    if isUbuntu, isFirstBoot, !usesCloudImage, !FileManager.default.fileExists(atPath: bundle.seedDirectory.path) {
         try? UbuntuAutoinstall.write(into: bundle.seedDirectory, account: dependencies.account())
     }
     let hasSeed = isFirstBoot

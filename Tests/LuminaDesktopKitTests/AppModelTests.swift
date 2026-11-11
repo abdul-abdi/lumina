@@ -128,7 +128,7 @@ import Testing
 @Suite struct OSCatalogTests {
     @Test func allTilesPresent() {
         let ids = Set(OSCatalog.allTiles.map { $0.id })
-        #expect(ids.contains("ubuntu-24.04"))
+        #expect(ids.contains("ubuntu-26.04"))
         #expect(ids.contains("kali-rolling"))
         #expect(ids.contains("fedora-42"))
         #expect(ids.contains("debian-13"))

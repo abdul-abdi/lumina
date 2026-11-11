@@ -124,7 +124,7 @@ struct DesktopCreate: AsyncParsableCommand {
     @Option(name: .customLong("name"), help: "Human-readable VM name.")
     var name: String
 
-    @Option(name: .customLong("os-variant"), help: "OS variant id (e.g. ubuntu-24.04, kali-rolling, windows-11-arm, macos-14).")
+    @Option(name: .customLong("os-variant"), help: "OS variant id (e.g. ubuntu-26.04, kali-rolling, windows-11-arm, macos-14).")
     var osVariant: String
 
     @Option(name: .customLong("memory"), help: "Memory allocation (e.g. 4GB).")

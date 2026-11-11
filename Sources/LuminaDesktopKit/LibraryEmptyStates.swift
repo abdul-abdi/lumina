@@ -27,7 +27,7 @@ public struct EmptyStateView: View {
 
                 HStack(spacing: 10) {
                     PrimaryAction(label: "Try Ubuntu", systemImage: "circle.hexagongrid.fill", isPrimary: true) {
-                        onChoose("ubuntu-24.04")
+                        onChoose("ubuntu-26.04")
                     }
                     PrimaryAction(label: "Omarchy", systemImage: "terminal.fill") {
                         onChoose("omarchy")
