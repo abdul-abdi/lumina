@@ -135,28 +135,4 @@ import Virtualization
         #expect(cdrom is VZUSBMassStorageDeviceConfiguration,
                 "Windows-family bundles should get USB mass-storage for the installer ISO")
     }
-
-    @Test func configure_installPhaseFlagPropagates() throws {
-        // Smoke-test that installPhase flag roundtrips through apply()
-        // without crashing. The actual `VZDiskImageSynchronizationMode`
-        // selection is internal — we trust the unit-test surface for the
-        // flag and exercise end-to-end in an install benchmark.
-        let vars = tmp.appendingPathComponent("efi.vars")
-        let disk = tmp.appendingPathComponent("disk.img")
-        try DiskImageAllocator.allocate(at: disk, logicalSize: 64 * 1024 * 1024)
-
-        let installCfg = EFIBootConfig(
-            variableStoreURL: vars,
-            primaryDisk: disk,
-            installPhase: true
-        )
-        try EFIBootable(config: installCfg).apply(to: baseConfig())
-
-        let normalCfg = EFIBootConfig(
-            variableStoreURL: vars,
-            primaryDisk: disk,
-            installPhase: false
-        )
-        try EFIBootable(config: normalCfg).apply(to: baseConfig())
-    }
 }

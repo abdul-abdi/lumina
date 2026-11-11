@@ -121,7 +121,9 @@ public struct MacOSBootable: Sendable {
         do {
             let primaryAttachment = try VZDiskImageStorageDeviceAttachment(
                 url: config.primaryDisk,
-                readOnly: false
+                readOnly: false,
+                cachingMode: .automatic,
+                synchronizationMode: .fsync
             )
             vzConfig.storageDevices = [
                 VZVirtioBlockDeviceConfiguration(attachment: primaryAttachment)

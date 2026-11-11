@@ -377,7 +377,6 @@ extension VMBundle {
             cdromISO: cdrom ?? plan.cloudSeed,
             preferUSBCDROM: plan.cloudSeed == nil && (manifest.osFamily == .windows
                 || ["debian", "kali"].contains { manifest.osVariant.lowercased().hasPrefix($0) }),
-            installPhase: manifest.lastBootedAt == nil,
             primaryDiskNVMe: manifest.osFamily == .windows,
             linuxDirectKernel: plan.linuxDirectKernel,
             linuxDirectInitramfs: plan.linuxDirectInitramfs,

@@ -68,10 +68,7 @@ public struct EFIBootable: Sendable {
 
         var storage: [VZStorageDeviceConfiguration] = []
         do {
-            let primary = try Self.makePrimaryDiskAttachment(
-                url: config.primaryDisk,
-                installPhase: config.installPhase
-            )
+            let primary = try Self.makePrimaryDiskAttachment(url: config.primaryDisk)
             storage.append(config.primaryDiskNVMe
                 ? VZNVMExpressControllerDeviceConfiguration(attachment: primary)
                 : VZVirtioBlockDeviceConfiguration(attachment: primary))
@@ -116,21 +113,12 @@ public struct EFIBootable: Sendable {
         vzConfig.storageDevices = storage
     }
 
-    /// Build the primary disk attachment. In install phase we relax
-    /// synchronization to `.fsync` — guest flushes reach disk via
-    /// `fsync(2)` instead of the more expensive barrier-fsync, which
-    /// roughly halves partman install time on APFS. Post-install we
-    /// return to `.full` for real crash safety.
-    private static func makePrimaryDiskAttachment(
-        url: URL,
-        installPhase: Bool
-    ) throws -> VZDiskImageStorageDeviceAttachment {
-        let sync: VZDiskImageSynchronizationMode = installPhase ? .fsync : .full
-        return try VZDiskImageStorageDeviceAttachment(
+    private static func makePrimaryDiskAttachment(url: URL) throws -> VZDiskImageStorageDeviceAttachment {
+        try VZDiskImageStorageDeviceAttachment(
             url: url,
             readOnly: false,
             cachingMode: .automatic,
-            synchronizationMode: sync
+            synchronizationMode: .fsync
         )
     }
 
