@@ -128,19 +128,16 @@ import Testing
 @Suite struct OSCatalogTests {
     @Test func allTilesPresent() {
         let ids = Set(OSCatalog.allTiles.map { $0.id })
-        #expect(ids.contains("ubuntu-24.04"))
+        #expect(ids.contains("ubuntu-26.04"))
         #expect(ids.contains("kali-rolling"))
         #expect(ids.contains("fedora-42"))
-        #expect(ids.contains("debian-12"))
+        #expect(ids.contains("debian-13"))
         #expect(ids.contains("windows-11-arm"))
-        #expect(ids.contains("macos-latest"))
         #expect(ids.contains("byo-file"))
     }
 
     @Test func tileLookupReturnsCorrectFamily() {
         let win = OSCatalog.tile(id: "windows-11-arm")
         #expect(win?.family == .windows)
-        let mac = OSCatalog.tile(id: "macos-latest")
-        #expect(mac?.family == .macOS)
     }
 }

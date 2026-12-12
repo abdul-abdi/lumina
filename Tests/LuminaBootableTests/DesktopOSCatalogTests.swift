@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct DesktopOSCatalogTests {
     @Test func ubuntuEntryPresent() throws {
-        let entry = try #require(DesktopOSCatalog.entry(for: "ubuntu-24.04"))
+        let entry = try #require(DesktopOSCatalog.entry(for: "ubuntu-26.04"))
         #expect(entry.displayName.contains("Ubuntu"))
         #expect(entry.family == .linux)
         #expect(entry.isoURL.scheme == "https")
@@ -26,7 +26,7 @@ import Testing
     }
 
     @Test func debianEntryPresent() throws {
-        let entry = try #require(DesktopOSCatalog.entry(for: "debian-12"))
+        let entry = try #require(DesktopOSCatalog.entry(for: "debian-13"))
         #expect(entry.family == .linux)
         #expect(entry.isoURL.scheme == "https")
     }
@@ -56,10 +56,10 @@ import Testing
 
     @Test func catalogContainsCoreFourDistros() {
         let ids = Set(DesktopOSCatalog.all.map { $0.id })
-        #expect(ids.contains("ubuntu-24.04"))
+        #expect(ids.contains("ubuntu-26.04"))
         #expect(ids.contains("kali-rolling"))
         #expect(ids.contains("fedora-42"))
-        #expect(ids.contains("debian-12"))
+        #expect(ids.contains("debian-13"))
     }
 
     @Test func unknownIDReturnsNil() {
@@ -70,9 +70,9 @@ import Testing
 
     @Test func suggestArm64Equivalent_matchesUbuntuFromAmd64Filename() throws {
         let entry = try #require(DesktopOSCatalog.suggestArm64Equivalent(
-            forFilename: "ubuntu-24.04.3-desktop-amd64.iso"
+            forFilename: "ubuntu-26.04.3-desktop-amd64.iso"
         ))
-        #expect(entry.id == "ubuntu-24.04")
+        #expect(entry.id == "ubuntu-26.04")
     }
 
     @Test func suggestArm64Equivalent_matchesFedoraFromX86_64Filename() throws {
@@ -84,9 +84,9 @@ import Testing
 
     @Test func suggestArm64Equivalent_matchesDebianFromAmd64Filename() throws {
         let entry = try #require(DesktopOSCatalog.suggestArm64Equivalent(
-            forFilename: "debian-12.12.0-amd64-netinst.iso"
+            forFilename: "debian-13.7.0-amd64-netinst.iso"
         ))
-        #expect(entry.id == "debian-12")
+        #expect(entry.id == "debian-13")
     }
 
     @Test func suggestArm64Equivalent_returnsNilForUnknownDistro() {
@@ -105,19 +105,19 @@ import Testing
 
     @Test func suggestArm64Equivalent_isCaseInsensitive() throws {
         let entry = try #require(DesktopOSCatalog.suggestArm64Equivalent(
-            forFilename: "UBUNTU-24.04-SERVER-AMD64.ISO"
+            forFilename: "UBUNTU-26.04-SERVER-AMD64.ISO"
         ))
-        #expect(entry.id == "ubuntu-24.04")
+        #expect(entry.id == "ubuntu-26.04")
     }
 
     @Test func suggestArm64Equivalent_prefersLongestIdMatch() throws {
-        // If the catalog grows to have both "ubuntu" and "ubuntu-24.04",
-        // longer wins. Today we only ship "ubuntu-24.04" — the test
+        // If the catalog grows to have both "ubuntu" and "ubuntu-26.04",
+        // longer wins. Today we only ship "ubuntu-26.04" — the test
         // future-proofs the most-tokens-first contract.
         let entry = try #require(DesktopOSCatalog.suggestArm64Equivalent(
-            forFilename: "ubuntu-24.04-server.iso"
+            forFilename: "ubuntu-26.04-server.iso"
         ))
-        #expect(entry.id == "ubuntu-24.04")
+        #expect(entry.id == "ubuntu-26.04")
     }
 
     @Test func suggestArm64Equivalent_returnsNilWhenKaliFilenameLacksRollingToken() {

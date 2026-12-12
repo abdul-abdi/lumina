@@ -58,3 +58,61 @@ import Testing
         #expect(firstSize != nil)
     }
 }
+
+@Suite struct AutounattendAccountTests {
+    @Test func usesTheSharedAccountAndStaysSignedIn() {
+        let xml = AutounattendSeed.defaultXML(username: "ada", password: "s3cr<t", hostname: "vm")
+        #expect(xml.contains("<Name>ada</Name>"))
+        #expect(xml.contains("<Value>s3cr&lt;t</Value>"))
+        #expect(!xml.contains("<Value>ada</Value>"))
+        #expect(xml.contains("<LogonCount>9999999</LogonCount>"))
+    }
+}
+
+@Suite struct AutounattendLanguageTests {
+    @Test func readsTheLanguageFromTheVolumeLabel() throws {
+        let iso = FileManager.default.temporaryDirectory.appendingPathComponent("win-\(UUID().uuidString).iso")
+        var bytes = Data(count: 16 * 2048 + 72)
+        bytes.replaceSubrange((16 * 2048 + 40)..<(16 * 2048 + 63), with: Data("CCCOMA_A64FRE_EN-GB_DV9".utf8))
+        try bytes.write(to: iso)
+        #expect(AutounattendSeed.language(ofISO: iso) == "en-GB")
+        let xml = AutounattendSeed.defaultXML(username: "lumina", hostname: "vm", language: "en-GB")
+        #expect(xml.contains("<UILanguage>en-GB</UILanguage>"))
+        #expect(xml.contains("<InputLocale>0409:00000409</InputLocale>"))
+    }
+}
+
+@Suite struct AutounattendDiskConfigTests {
+    private let xml = AutounattendSeed.defaultXML(username: "lumina", hostname: "vm")
+
+    private func orders(in block: String) -> [Int] {
+        guard let start = xml.range(of: "<\(block)>"), let end = xml.range(of: "</\(block)>") else { return [] }
+        let body = xml[start.upperBound..<end.lowerBound]
+        return body.components(separatedBy: "<Order>").dropFirst().compactMap { Int($0.prefix { $0.isNumber }) }
+    }
+
+    @Test func modifyPartitionOrdersAreASequence() {
+        let modify = orders(in: "ModifyPartitions")
+        #expect(modify == Array(1...modify.count))
+    }
+
+    @Test func firstLogonStagesTheVirtioDisplayDriver() {
+        #expect(xml.contains("NetKVM viorng vioserial Balloon viogpudo"))
+    }
+
+    @Test func firstLogonMovesTheDesktopToTheVirtioScreenOnly() {
+        #expect(xml.contains("DisplaySwitch.exe /external"))
+    }
+
+    @Test func firstLogonKeepsTheDisplayOn() {
+        #expect(xml.contains("powercfg /change monitor-timeout-ac 0"))
+        #expect(xml.contains("powercfg /change standby-timeout-ac 0"))
+        #expect(orders(in: "FirstLogonCommands") == [1, 2, 3])
+        #expect(throws: Never.self) { _ = try XMLDocument(xmlString: xml) }
+    }
+
+    @Test func installTargetIsExplicitOnly() {
+        #expect(xml.contains("<PartitionID>3</PartitionID>"))
+        #expect(!xml.contains("InstallToAvailablePartition"))
+    }
+}
